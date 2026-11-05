@@ -1,0 +1,10 @@
+.godot/
+.import/
+*.translation
+/android/
+.mono/
+data_*/
+mono_crash.*.json
+_dev_logs/
+.DS_Store
+Thumbs.db

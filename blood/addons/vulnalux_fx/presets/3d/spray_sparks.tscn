@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/vulnalux_fx/core/vulnalux_spray_3d.gd" id="1"]
+
+[node name="SpraySparks" type="Node3D"]
+script = ExtResource("1")
+blood_mode = 2
+drop_count = 40
+puff_count = 4
+speed_min = 3.0
+speed_max = 7.0
+cone_deg = 40.0
+follow_blow = 0.7
+drop_size_m = 0.02
+mist = 0.6

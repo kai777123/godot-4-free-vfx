@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://addons/cinelux_fx/nodes_3d/cinelux_death_bolt_3d.gd" id="1"]
+[ext_resource type="Resource" path="res://addons/cinelux_fx/palettes/cinder_ash.tres" id="2"]
+
+[node name="bolt_cinder_heavy" type="Node3D"]
+script = ExtResource("1")
+palette = ExtResource("2")
+style = 0
+speed = 9.0
+scale = Vector3(1.5, 1.5, 1.5)

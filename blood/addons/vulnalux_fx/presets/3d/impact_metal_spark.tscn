@@ -1,0 +1,19 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/vulnalux_fx/core/vulnalux_impact_3d.gd" id="1"]
+
+[node name="ImpactMetalSpark" type="Node3D"]
+script = ExtResource("1")
+size_m = 0.22
+life_seconds = 0.09
+rays = 1.0
+ring_size_m = 0.3
+ring_width_m = 0.01
+ring_seconds = 0.3
+ring_strength = 0.8
+chip_count = 0
+dust_count = 2
+spark_count = 18
+bloodless_spark_count = 22
+spark_speed = 8.0
+light_energy = 0.7

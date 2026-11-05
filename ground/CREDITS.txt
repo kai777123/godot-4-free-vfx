@@ -1,0 +1,25 @@
+Ground & Rock VFX for Godot 4 (code name TERRALUX) - credits and provenance
+
+- All GDScript code and shaders in this pack were written specifically for it,
+  with the help of an AI coding assistant. Nothing was copied from godotshaders.com,
+  GitHub, other asset packs or tutorials. Techniques are standard, first-principles
+  graphics methods: integer hashing, value noise, fBm and a 2D voronoi written from
+  scratch in the shaders; camera-facing quads, ribbons, discs, slabs, plates, columns
+  and tetrahedral chips built in code and moved in the vertex shader; per-hit slots held
+  in uniform arrays so nothing is instanced per slam or per step; analytic ballistic
+  paths with one bounce for the grit and the rubble; signed-distance cracks drawn into
+  a ground disc.
+- Cracks, footprints, wheel tracks and the other marks on the floor are flat meshes
+  lifted off the ground along its normal in the vertex shader, not Godot's Decal node,
+  so they work on the Compatibility renderer and on the web.
+- No textures, no image files and no imported meshes are used by the effects. Every
+  pattern is computed in a shader and every mesh is built in code.
+- No AI-generated images, audio or third-party art are included.
+- The pack contains no audio of any kind.
+- Editor icons (addons/terralux_fx/icons/*.svg) were drawn as hand-written SVG code.
+- Demo scenes are built from Godot primitive meshes and from geometry made in code,
+  including the walking figure, the rock piles and the rock that hits the floor. No
+  model, sound or texture from any third party is included or needed.
+- Demo fonts: Godot's built-in default font.
+- Made with Godot Engine (MIT license, https://godotengine.org/license). Godot is not
+  included in this pack.

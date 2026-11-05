@@ -1,0 +1,27 @@
+Light Shafts & Ambient VFX for Godot 4 (code name ATMOLUX) - credits and provenance
+
+- All GDScript code and shaders in this pack were written specifically for it,
+  with the help of an AI coding assistant. Nothing was copied from godotshaders.com,
+  GitHub, other asset packs or tutorials. Techniques are standard, first-principles
+  graphics methods: integer hashing, value noise and fBm written from scratch in the
+  shaders; crossed fins, camera-facing quads, ribbons, discs and ground quads built in
+  code and placed, bent and faded in the vertex shader; the drift, wander and wrap of an
+  airborne element computed from its index so nothing is spawned per mote.
+- A light shaft is unlit geometry, not a light and not volumetric fog: crossed fins with
+  a soft-edged beam, a pool where it meets the floor and a glare at the opening. That is
+  why the same picture comes out of Forward+, Mobile, Compatibility and a browser build.
+- No depth texture, no screen texture, no GPUParticles, no Decal, no FogVolume, no
+  compute shader and no SubViewport is used by the effects, so nothing has to be switched
+  off for the Compatibility renderer or for the web.
+- No textures, no image files and no imported meshes are used by the effects. Every
+  pattern is computed in a shader and every mesh is built in code.
+- No AI-generated images, audio or third-party art are included.
+- The pack contains no audio of any kind.
+- Editor icons (addons/atmolux_fx/icons/*.svg) were drawn as hand-written SVG code.
+- Demo scenes are built from Godot primitive meshes and from geometry made in code,
+  including the attic, the forest, the cave, the rooms, the trees, the rocks, the barrels,
+  the crates, the shelves and the beams. No model, sound or texture from any third party
+  is included or needed.
+- Demo fonts: Godot's built-in default font.
+- Made with Godot Engine (MIT license, https://godotengine.org/license). Godot is not
+  included in this pack.

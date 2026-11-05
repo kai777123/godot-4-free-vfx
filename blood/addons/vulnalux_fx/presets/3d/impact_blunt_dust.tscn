@@ -1,0 +1,23 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/vulnalux_fx/core/vulnalux_impact_3d.gd" id="1"]
+
+[node name="ImpactBluntDust" type="Node3D"]
+script = ExtResource("1")
+size_m = 0.28
+life_seconds = 0.12
+rays = 0.3
+ring_size_m = 0.42
+ring_width_m = 0.025
+ring_seconds = 0.4
+ring_strength = 0.55
+chip_count = 4
+chip_size_m = 0.02
+chip_speed = 1.6
+dust_count = 9
+dust_size_m = 0.13
+dust_speed = 1.0
+spark_count = 0
+bloodless_spark_count = 8
+spark_speed = 4.5
+light_energy = 0.4

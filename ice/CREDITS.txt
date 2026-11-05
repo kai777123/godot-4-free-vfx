@@ -1,0 +1,18 @@
+Ice & Frost VFX for Godot 4 (code name GLACILUX) - credits and provenance
+
+- All GDScript code and shaders in this pack were written specifically for it,
+  with the help of an AI coding assistant. Nothing was copied from godotshaders.com,
+  GitHub, other asset packs or tutorials. Techniques are standard, first-principles
+  graphics methods: integer hashing, value noise, fBm, ridged noise and voronoi written
+  from scratch in the shaders; camera-facing billboards, ribbons, prisms and convex
+  chunks expanded and moved in the vertex shader; normals welded per position for the
+  ice shell; analytic ballistic paths with bounces for the shards.
+- No textures, no image files and no imported meshes are used by the effects. Every
+  pattern is computed in a shader and every mesh is built in code.
+- No AI-generated images, audio or third-party art are included.
+- Editor icons (addons/glacilux_fx/icons/*.svg) were drawn as hand-written SVG code.
+- Demo scenes are built from Godot primitive meshes and from geometry made in code,
+  including the rigged mannequin (Skeleton3D, ArrayMesh and Animation, all in GDScript).
+- Demo fonts: Godot's built-in default font.
+- Made with Godot Engine (MIT license, https://godotengine.org/license). Godot is not
+  included in this pack.

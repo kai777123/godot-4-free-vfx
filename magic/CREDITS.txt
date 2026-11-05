@@ -1,0 +1,27 @@
+Dark Magic, Holy & Arcane VFX for Godot 4 (code name GLYPHLUX) - credits and provenance
+
+- All GDScript code and shaders in this pack were written specifically for it,
+  with the help of an AI coding assistant. Nothing was copied from godotshaders.com,
+  GitHub, other asset packs or tutorials. Techniques are standard, first-principles
+  graphics methods: integer hashing, value noise, fBm and Voronoi written from scratch in
+  the shaders; signed distance functions for the magic circles; camera-facing quads,
+  ribbons and shells built in code and placed, bent and faded in the vertex shader; the
+  flight of every spark and mote computed from its index so nothing is spawned per particle.
+- A rune or curse on a mesh is unlit geometry laid over your mesh (a shell 3 mm out from
+  it), not a change to your material. Circles, bolts, impacts and auras are static meshes
+  moved by their vertex shaders.
+- No GPUParticles, no Decal, no FogVolume, no compute shader, no CompositorEffect and no
+  SubViewport is used by the effects. No shader reads the depth texture or the screen
+  texture. The 2D rune nodes read the texture of the sprite they sit on, and nothing else.
+- No textures, no image files and no imported meshes are used by the effects. Every
+  pattern is computed in a shader and every mesh is built in code.
+- No AI-generated images, audio or third-party art are included.
+- The pack contains no audio of any kind.
+- Editor icons (addons/glyphlux_fx/icons/*.svg) were drawn as hand-written SVG code.
+- Demo scenes are built from Godot primitive meshes and from geometry made in code,
+  including the courtyard, the knight statue, the casters and their staffs, the crates,
+  the walls and the braziers. The 2D demo's caster and knight sprites are drawn pixel by
+  pixel in code. No model, sound or texture from any third party is included or needed.
+- Demo fonts: Godot's built-in default font.
+- Made with Godot Engine (MIT license, https://godotengine.org/license). Godot is not
+  included in this pack.
