@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/undalux_fx/nodes_3d/undalux_projectile_3d.gd" id="1"]
+
+[node name="Projectile" type="Node3D"]
+script = ExtResource("1")
+speed = 5.5
+max_range = 12.0

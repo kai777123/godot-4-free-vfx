@@ -1,0 +1,27 @@
+Water & Splash VFX for Godot 4 (code name UNDALUX) - credits and provenance
+
+- All GDScript code and shaders in this pack were written specifically for it,
+  with the help of an AI coding assistant. Nothing was copied from godotshaders.com,
+  GitHub, other asset packs or tutorials. Techniques are standard, first-principles
+  graphics methods: integer hashing, value noise and fBm written from scratch in the
+  shaders; camera-facing quads, ribbons and shells built in code and placed, bent and
+  faded in the vertex shader; the flight of a droplet computed from its index so nothing
+  is spawned per drop.
+- A wet surface is unlit geometry laid over your mesh (a darkening shell and a gloss
+  shell), not a change to your material. Splashes, bolts, jets and pours are static
+  meshes moved by their vertex shaders.
+- No GPUParticles, no Decal, no FogVolume, no compute shader, no CompositorEffect and no
+  SubViewport is used by the effects. Only the wet mark a splash or a bolt leaves reads
+  the depth texture, and only on Forward+ and Mobile; on Compatibility and in a browser
+  build it is drawn flat instead, so nothing has to be switched off.
+- No textures, no image files and no imported meshes are used by the effects. Every
+  pattern is computed in a shader and every mesh is built in code.
+- No AI-generated images, audio or third-party art are included.
+- The pack contains no audio of any kind.
+- Editor icons (addons/undalux_fx/icons/*.svg) were drawn as hand-written SVG code.
+- Demo scenes are built from Godot primitive meshes and from geometry made in code,
+  including the courtyard, the statue, the crates, the walls, the torch and the
+  mannequin. No model, sound or texture from any third party is included or needed.
+- Demo fonts: Godot's built-in default font.
+- Made with Godot Engine (MIT license, https://godotengine.org/license). Godot is not
+  included in this pack.
