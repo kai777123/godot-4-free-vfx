@@ -1,6 +1,6 @@
 # Free Godot 4 VFX
 
-I sell Godot 4 VFX packs on itch.io, and every pack has a free sample. These are those twelve samples, now MIT licensed. Use them in a commercial game if you like.
+I sell Godot 4 VFX packs on itch.io, and every pack has a free sample. These are those thirteen samples, now MIT licensed. Use them in a commercial game if you like.
 
 I built them in code, shaders and GDScript with no textures. Open a folder's `project.godot` to try its demo. To use one in your game, copy its `addons/<name>_fx` folder over.
 
@@ -16,6 +16,7 @@ I built them in code, shaders and GDScript with no textures. Open a folder's `pr
 | <img src="blood/media/lite_first.gif" width="200"> | [Blood](blood/) | A hit spark: flash, ring, bouncing sparks, dust | [Blood & Hit VFX for Godot 4](https://gennai.itch.io/blood-hit-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=blood) |
 | <img src="magic/media/lite_first.gif" width="200"> | [Magic](magic/) | A dark magic bolt and its impact | [Dark Magic, Holy & Arcane VFX for Godot 4](https://gennai.itch.io/magic-spell-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=magic) |
 | <img src="dissolve/media/lite_first_640x360.gif" width="200"> | [Dissolve](dissolve/) | A cinder curse bolt with embers and ash smoke | [Death, Dissolve & Petrify VFX for Godot 4](https://gennai.itch.io/death-dissolve-petrify-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=dissolve) |
+| <img src="water/media/cover_lite.gif" width="200"> | [Water](water/) | A water bolt with a trail of drops and the splash where it lands | [Water & Splash VFX for Godot 4](https://gennai.itch.io/water-splash-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=water) |
 | <img src="ground/media/cover_lite.gif" width="200"> | [Ground](ground/) | Footstep, landing and skid dust on dirt, grass and stone | [Ground & Rock VFX for Godot 4](https://gennai.itch.io/ground-rock-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=ground) |
 | <img src="ambient/media/cover_lite.gif" width="200"> | [Ambient](ambient/) | Fireflies that wander and blink out of step | [Light Shafts & Ambient VFX for Godot 4](https://gennai.itch.io/light-shafts-ambient-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=ambient) |
 
