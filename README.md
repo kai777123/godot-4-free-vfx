@@ -55,6 +55,20 @@ Each of these samples also has its own repository, with the same MIT license:
 
 Each sample comes from a paid pack on itch.io with many more presets, 3D and 2D, and a browser demo you can try before buying. All of them are listed at https://gennai.itch.io?utm_source=github&utm_medium=readme&utm_campaign=root, and there is a collection with every pack at https://gennai.itch.io/godot-4-vfx-complete-collection?utm_source=github&utm_medium=readme&utm_campaign=root .
 
+## Guides
+
+How-to pages for the same effects, with code you can paste and run:
+
+- [How to make a fire effect in Godot 4](https://kai777123.github.io/gennai-vfx/fire-effect-godot-4.html): a campfire in about 60 lines of GDScript, then torches, walls of fire and blue flames.
+- [How to make an explosion effect in Godot 4](https://kai777123.github.io/gennai-vfx/explosion-effect-godot-4.html): flash, fireball, smoke, dust ring and debris, and the timing between them.
+- [How to make a lightning effect in Godot 4](https://kai777123.github.io/gennai-vfx/lightning-effect-godot-4.html): a bolt from midpoint displacement and camera-facing ribbons, with branches.
+- [How to make a freeze and frost effect in Godot 4](https://kai777123.github.io/gennai-vfx/ice-effect-godot-4.html): frost over any mesh with a next_pass shader, an ice shell and thawing.
+- [How to make rain in Godot 4](https://kai777123.github.io/gennai-vfx/rain-effect-godot-4.html): rain that follows the camera, then snow, fog, shelter and splashes.
+- [How to make a hit flash and blood effect in Godot 4](https://kai777123.github.io/gennai-vfx/hit-flash-godot-4.html): a white flash, a squash and a spray, in 3D and 2D.
+- [How to make a sword trail and slash effect in Godot 4](https://kai777123.github.io/gennai-vfx/sword-trail-godot-4.html): a fading ribbon from the blade's base and tip, smoothing and slashes.
+- [Why effects look different in Godot 4's Compatibility renderer and Web exports](https://kai777123.github.io/gennai-vfx/compatibility-renderer-vfx-godot-4.html): every sample here runs on Forward+, Mobile and Compatibility, and this page shows what changes between them and why.
+- [Godot 4 VFX you can try in your browser](https://kai777123.github.io/gennai-vfx/vfx/): one page per effect, with the GDScript call and a demo in the page.
+
 ## Notes
 
 - Shaders and GDScript were written with an AI assistant and reviewed, run and fixed by hand. No image models, no textures.
