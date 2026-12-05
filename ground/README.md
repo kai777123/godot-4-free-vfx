@@ -4,6 +4,7 @@
 
 *Part of [Free Godot 4 VFX](../README.md), MIT licensed.*
 
+
 <!-- vfxpack:rate -->
 If this free pack saved you time, a quick rating on itch helps other Godot devs find it:
 https://gennai.itch.io/free-footstep-dust-vfx-godot-4/rate?utm_source=github&utm_medium=readme&utm_campaign=ground
@@ -34,10 +35,12 @@ https://gennai.itch.io/ground-rock-vfx-godot-4?utm_source=github&utm_medium=read
 ## What the Full version adds
 
 <!-- vfxpack:full_adds -->
-[Ground & Rock VFX for Godot 4](https://gennai.itch.io/ground-rock-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=ground) is the full pack this comes from. On top of what is here it has 9 more 3D nodes and 5 2D
-nodes, 61 presets (against 3 here) and 6 palettes, a 3D showcase, a 2D showcase, a playground
+[Ground & Rock VFX for Godot 4](https://gennai.itch.io/ground-rock-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=ground) is the full pack this comes from. On top of what is here it has 11 more 3D nodes and 5 2D
+nodes, 69 presets (against 3 here) and 6 palettes, a 3D showcase, a 2D showcase, a playground
 and a benchmark scene, plus an addon-only zip and a browser demo on the store page:
 
+- `TerraluxBurrow3D`: Something moving under the ground: a mole, a sand worm, a boss on its way
+  to the player.
 - `TerraluxCrack3D`: A crack in the floor on its own, with nothing coming out of it:
 - `TerraluxCrumble3D`: A piece of floor or wall giving way: the face breaks up, the chunks come
   off it and fall, and the dust rolls out along the bottom.
@@ -49,6 +52,8 @@ and a benchmark scene, plus an addon-only zip and a browser demo on the store pa
 - `TerraluxRubble3D`: Rock and rubble thrown out of the ground: chunks and pebbles on a
   ballistic arc, one skip off the floor, then they stay where they landed until the burst is
   over.
+- `TerraluxSinkhole3D`: The floor giving way in a circle: a trap under the player's feet, a boss
+  coming up, a plank floor caving in, sand draining into an hourglass.
 - `TerraluxSlam3D`: The ground slam: the floor cracks open in a star, rock shards lift along the
   cracks, a ring of dust crawls outward and a column of soil goes up in the middle.
 - `TerraluxSpikes3D`: Stone spikes bursting up through the floor, with a skirt of soil around
@@ -170,7 +175,7 @@ cannot finish the job a game about the ground needs; each of these is in the ful
 5. **No other effect**: no fissure, spikes, rubble, dust node (puff, ring, haze), earthquake
    or crumbling ledge, and **no 2D** (side view, top-down and a pixel-art mode).
 
-61 presets in the full pack, 3 here.
+69 presets in the full pack, 3 here.
 
 ## Upgrading
 
@@ -190,6 +195,30 @@ If something breaks or you have a question, leave a comment on its itch page and
 ## Changelog
 
 <!-- vfxpack:changelog -->
+### 1.1.0
+
+- The whole look is redone (SPEC_look_1128.md), and two nodes new since 1.0 ship here:
+  `TerraluxBurrow3D` (something moving under the ground, breaking the surface as it goes) and
+  `TerraluxSinkhole3D` (the floor giving way in a circle). 69 presets (was 61), nine grounds
+  unchanged. The API and every shader uniform name are unchanged: a scene built against a
+  1.0.x version keeps working.
+- `film` no longer draws a glowing halo around a crack. It is now the density of the sparse
+  clods of dirt thrown on the ground beside it: a 6 cm grid, 1-4 cm grains with their own
+  normals, fading to 0 at 0.6 m from the edge, never more than 12% of the ground there.
+- Mobile and Compatibility are simplified against Forward+ on purpose now, not identical to
+  it: the ground detail a shader draws at is capped (Mobile at MEDIUM, Compatibility at LOW)
+  through `tx_q()` in the new `terralux_look.gdshaderinc`. Measured within the pack's own
+  L* tolerance of the look tests (Mobile dL* -0.19, Compatibility dL* -3.01, both inside ±15).
+- New floor shader, `shaders/terralux_ground.gdshader`, ships with the addon.
+
+### 1.0.5
+
+- Demo only: the demo runs on the shared studio stage (black backdrop, matte floor painted in the ground's own colour, tamed lights) instead of the old stone yard. Floors re-measured so the dust and cracks read as before. Addon unchanged.
+
+### 1.0.4
+
+- Lite only: the license is now MIT (LICENSE.txt and the README License section). Nothing else changed. Full is unchanged.
+
 ### 1.0.3
 
 - Demo: the demo figures are the shared kit mannequin (the same walking figure as the other packs). Addon unchanged.
@@ -227,5 +256,6 @@ If something breaks or you have a question, leave a comment on its itch page and
 ## License
 
 <!-- vfxpack:license -->
-MIT, like everything in this repository: see [LICENSE](../LICENSE). Use it in commercial or non-commercial projects, change it, ship it. `CREDITS.txt` lists where everything came from.
+See `LICENSE.txt`. Free for commercial and non-commercial projects, no credit required;
+don't redistribute the pack itself. `CREDITS.txt` lists where everything came from.
 <!-- /vfxpack:license -->

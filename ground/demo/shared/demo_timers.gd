@@ -1,16 +1,21 @@
 class_name TerraluxDemoTimers
 extends Node
-## Demo only: the little scheduler every TERRALUX demo scene runs on. A slot says "slam the
-## floor every 3 s, drop a footstep 0.4 s from now, stop in 6 s", and when the slot changes
-## every one of those is dropped in one call - which is what keeps the showcase from firing
-## at a node it freed two slots ago.
+## Demo only: the little scheduler every TERRALUX demo scene runs on. A slot says "start
+## the effect half a second from now, fire it again every 3 s, stop in 6 s", and when the
+## slot changes every one of those is dropped in one call - which is what keeps a showcase
+## from poking a node it freed two slots ago.
 ##
-##   timers.every(3.0, 0.1, slam_once)       # repeating, first call after 0.1 s
+##   timers.every(3.0, 0.1, fire_once)       # repeating, first call after 0.1 s
 ##   timers.later(2.0, func() -> void: ...)  # one shot
 ##   timers.clear()                          # the slot changed
 ##
 ## Demo rule 1 (no dead air) is a statement about the numbers handed to this class: the
-## first call of a slot comes within half a second and a one-shot repeats every 2 to 4 s.
+## first call of a slot comes within half a second.
+##
+## Generated from WS/shared/demo_kit/demo_timers.gd by tools/vfxpack/demo_kit_sync.py.
+
+const DEMO_KIT_VERSION: int = 17
+
 
 class Entry:
 	var every: float = -1.0

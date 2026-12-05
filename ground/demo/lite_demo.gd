@@ -22,6 +22,7 @@ const FULL_URL: String = "https://gennai.itch.io/ground-rock-vfx-godot-4"
 const LITE_LINE: String = "The full pack adds cracks that split the floor, rock shards, fissures, spikes, rubble, wheel tracks, quakes and the 2D nodes  -  61 presets, nine grounds."
 
 var stage: TerraluxDemoStage
+var view: TerraluxDemoView
 var timers: TerraluxDemoTimers
 var ui: DemoUi
 var figure: TerraluxDemoStepper
@@ -46,9 +47,14 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		Terralux.quality = Terralux.Quality.MEDIUM
 	stage = TerraluxDemoStage.new()
+	stage.look = TerraluxDemoStage.LOOK_STUDIO
 	add_child(stage)
-	stage.set_theme(THEME_NAMES[theme_i])
-	stage.frame_effect(CAM_RADIUS, Vector3(0.0, CAM_LIFT, 0.0), CAM_ELEVATION)
+	# SPEC_look_1128 section 7: the outdoor stage (the 160 m ground floor, the far rocks and
+	# the evening sun) instead of the black studio, and no tame_lights - this one has a sun.
+	view = TerraluxDemoView.new(stage)
+	view.set_theme(THEME_NAMES[theme_i])
+	view.open_sky("dusk")
+	view.frame_effect(CAM_RADIUS, Vector3(0.0, CAM_LIFT, 0.0), CAM_ELEVATION)
 	timers = TerraluxDemoTimers.new()
 	add_child(timers)
 	var scene: PackedScene = load(P3 + "footfall_dirt.tscn") as PackedScene
@@ -56,7 +62,7 @@ func _ready() -> void:
 	add_child(foot)
 	foot.autoplay = false
 	foot.preview_in_editor = false
-	TerraluxDemoStage.boost_footfall(foot)
+	TerraluxDemoView.boost_footfall(foot)
 	figure = TerraluxDemoStepper.new()
 	add_child(figure)
 	figure.set_route(Vector3(-2.2, 0.0, 0.4), Vector3(2.2, 0.0, 0.4))
@@ -142,7 +148,7 @@ func _process(delta: float) -> void:
 func _follow(delta: float) -> void:
 	var target: Vector3 = Vector3(figure.ground_point().x, 0.0, figure.ground_point().z)
 	_cam_at = _cam_at.lerp(target, clampf(delta * 2.5, 0.0, 1.0))
-	stage.frame_effect(CAM_RADIUS, _cam_at + Vector3(0.0, CAM_LIFT, 0.0), CAM_ELEVATION)
+	view.frame_effect(CAM_RADIUS, _cam_at + Vector3(0.0, CAM_LIFT, 0.0), CAM_ELEVATION)
 
 
 func _jump() -> void:
@@ -157,7 +163,7 @@ func _cycle_surface() -> void:
 
 func _cycle_theme() -> void:
 	theme_i = (theme_i + 1) % THEME_NAMES.size()
-	stage.set_theme(THEME_NAMES[theme_i])
+	view.set_theme(THEME_NAMES[theme_i])
 	_apply_surface()
 	_update_buttons()
 

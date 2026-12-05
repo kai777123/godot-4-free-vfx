@@ -13,7 +13,7 @@ render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
 //   space 0: world XY, a wall running along X (the UNDALUX original; a BoxMesh works).
 //   space 1: the mesh's UV in metres, x along the wall and y up (the kit's walls and arches).
 // Generated from WS/shared/demo_kit/demo_stone_wall.gdshader by tools/vfxpack/demo_kit_sync.py
-// (DEMO_KIT_VERSION 10).
+// (DEMO_KIT_VERSION 17).
 
 uniform vec4 stone_color : source_color = vec4(0.15, 0.145, 0.14, 1.0);
 uniform vec4 mortar_color : source_color = vec4(0.07, 0.068, 0.066, 1.0);

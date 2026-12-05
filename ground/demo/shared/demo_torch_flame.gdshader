@@ -5,7 +5,7 @@ shader_type spatial;
 // `level` shrinks and dims it while it goes out (DemoProps.TorchFlame: water puts it
 // out, relight() lights it again). From UNDALUX's demo_torch_flame.gdshader, unchanged.
 // Generated from WS/shared/demo_kit/demo_torch_flame.gdshader by tools/vfxpack/demo_kit_sync.py
-// (DEMO_KIT_VERSION 10).
+// (DEMO_KIT_VERSION 17).
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 
 uniform float level : hint_range(0.0, 1.0) = 1.0;

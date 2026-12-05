@@ -27,14 +27,99 @@ extends RefCounted
 ## From ATMOLUX demo_props.gd (step 2b) with the winding fix of TERRALUX demo_rocks.gd.
 ## Generated from WS/shared/demo_kit/demo_props.gd by tools/vfxpack/demo_kit_sync.py.
 
-const DEMO_KIT_VERSION: int = 10
+const DEMO_KIT_VERSION: int = 17
 const PROP_SHADER: Shader = preload("res://demo/shared/demo_prop.gdshader")
 const WALL_SHADER: Shader = preload("res://demo/shared/demo_stone_wall.gdshader")
+const BLOB_SHADER: Shader = preload("res://demo/shared/demo_blob.gdshader")
 const GLOW_SHADER: Shader = preload("res://demo/shared/demo_quick.gdshader")
 const FLAME_SHADER: Shader = preload("res://demo/shared/demo_torch_flame.gdshader")
 
 static var _cache: Dictionary = {}
 static var _mats: Dictionary = {}
+
+static var _blob_mat: ShaderMaterial = null
+## How much larger than `radius` the ellipse is drawn (the dark falls off to nothing at the rim,
+## so its visible part is about half of it): 1.7 x the half width of what stands on it.
+const BLOB_GROW: float = 1.7
+
+
+## Moves each blob shadow under its target every frame. One per parent, named "Blobs", beside the
+## targets and never inside them: an effect that walks a target's descendant MeshInstance3Ds and
+## swaps their materials (Shock3D, Dissolve3D, Wet ...) must not find a shadow.
+class BlobTracker extends Node3D:
+	var _pairs: Array = []
+
+	func _ready() -> void:
+		process_priority = 100
+
+	func add(target: Node3D, blob: MeshInstance3D) -> void:
+		_pairs.append([target, blob])
+		_follow(target, blob)
+
+	func _process(_delta: float) -> void:
+		for k: int in range(_pairs.size() - 1, -1, -1):
+			# Untyped first: a typed assignment of a freed target logs every frame and never
+			# reaches the check below (CYBERFLUX frees robots that carry a blob).
+			var tv: Variant = _pairs[k][0]
+			var bv: Variant = _pairs[k][1]
+			if not is_instance_valid(tv) or not is_instance_valid(bv):
+				if is_instance_valid(bv):
+					var dead: Node = bv
+					dead.queue_free()
+				_pairs.remove_at(k)
+				continue
+			var target: Node3D = tv
+			var blob: MeshInstance3D = bv
+			_follow(target, blob)
+
+	func _follow(target: Node3D, blob: MeshInstance3D) -> void:
+		blob.visible = target.is_visible_in_tree()
+		if not blob.visible or not blob.is_inside_tree() or not target.is_inside_tree():
+			return
+		var t: Transform3D = target.global_transform
+		var yaw: float = atan2(t.basis.z.x, t.basis.z.z)
+		var lv: Variant = blob.get_meta(&"blob_y")
+		var lift: float = 0.012
+		if lv is float:
+			lift = lv
+		blob.global_transform = Transform3D(Basis(Vector3.UP, yaw), t.origin + Vector3(0.0, lift, 0.0))
+
+
+## Kit 15: a soft dark ellipse flat on the floor under `node`, the demo's stand-in for a shadow
+## now that no light casts one. It is NOT a child of `node` (see BlobTracker): it sits in a
+## "Blobs" node beside it and follows it. `radius` is the half width of what stands on it in
+## metres; the ellipse is drawn BLOB_GROW times that. `stretch` lengthens it along the node's
+## local z. Darkest in the middle (0.75), 0 at the rim, one shared unshaded shader. `y` lifts it
+## off the floor; the node must stand on y = 0 in its own space. Returns the MeshInstance3D
+## (name "BlobShadow", meta "blob_shadow"). A node with no parent yet gets the blob as its child.
+static func blob_shadow(node: Node3D, radius: float, stretch: float = 1.0, y: float = 0.012) -> MeshInstance3D:
+	if _blob_mat == null:
+		_blob_mat = ShaderMaterial.new()
+		_blob_mat.shader = BLOB_SHADER
+	var q: PlaneMesh = PlaneMesh.new()
+	var r: float = radius * BLOB_GROW
+	q.size = Vector2(r * 2.0, r * 2.0 * stretch)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = "BlobShadow"
+	mi.mesh = q
+	mi.material_override = _blob_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta(&"blob_shadow", true)
+	mi.set_meta(&"blob_y", y)
+	var holder: Node = node.get_parent()
+	if holder == null:
+		mi.position = Vector3(0.0, y, 0.0)
+		node.add_child(mi)
+		return mi
+	var tr: BlobTracker = holder.get_node_or_null("Blobs") as BlobTracker
+	if tr == null:
+		tr = BlobTracker.new()
+		tr.name = "Blobs"
+		holder.add_child(tr)
+	tr.add_child(mi)
+	tr.add(node, mi)
+	return mi
+
 
 
 ## A prop material: `side` on the sides, a lighter top, a dark underside.
@@ -696,6 +781,7 @@ static func barrel(parent: Node3D, at: Vector3, radius: float = 0.32, height: fl
 		m = _store(key, b)
 		hm = _store(key + "_hoops", hb)
 	var root: Node3D = _root(parent, at, yaw, "Barrel")
+	blob_shadow(root, radius)
 	_instance(root, m, _mat_or(mat, &"wood_staves"), Vector3.ZERO)
 	_instance(root, hm, _mat_or(hoop_mat, &"iron"), Vector3.ZERO)
 	return root
@@ -760,6 +846,7 @@ static func crate(parent: Node3D, at: Vector3, size: float = 0.8, mat: Material 
 		m = _store(key, b)
 		em = _store(key + "_frame", eb)
 	var root: Node3D = _root(parent, at, yaw, "Crate")
+	blob_shadow(root, size * 0.5)
 	_instance(root, m, _mat_or(mat, &"wood_planks"), Vector3.ZERO)
 	_instance(root, em, _mat_or(edge_mat, &"wood_dark"), Vector3.ZERO)
 	return root
@@ -1414,6 +1501,7 @@ static func wall_torch(parent: Node3D, at: Vector3, yaw: float = 0.0, lit: bool 
 ## sits on.
 static func brazier(parent: Node3D, at: Vector3, lit: bool = true, yaw: float = 0.0) -> Node3D:
 	var root: Node3D = _root(parent, at, yaw, "Brazier")
+	blob_shadow(root, 0.33)
 	var im: ArrayMesh = _cached("brazier_iron")
 	var cm: ArrayMesh = _cached("brazier_coal")
 	var rim_y: float = 0.98
@@ -1468,6 +1556,7 @@ static func brazier(parent: Node3D, at: Vector3, lit: bool = true, yaw: float = 
 static func pedestal(parent: Node3D, at: Vector3, w: float = 0.8, h: float = 0.9, mat: Material = null,
 		yaw: float = 0.0) -> Node3D:
 	var root: Node3D = _root(parent, at, yaw, "Pedestal")
+	blob_shadow(root, w * 0.5)
 	var key: String = "pedestal_%.2f_%.2f" % [w, h]
 	var m: ArrayMesh = _cached(key)
 	if m == null:
@@ -1496,6 +1585,7 @@ static func pedestal(parent: Node3D, at: Vector3, w: float = 0.8, h: float = 0.9
 ## jagged top with a fallen drum at its foot (GLYPHLUX's rule: column(at, 2.0) is the broken one).
 static func column(parent: Node3D, at: Vector3, h: float = 3.0, mat: Material = null, yaw: float = 0.0) -> Node3D:
 	var root: Node3D = _root(parent, at, yaw, "Column")
+	blob_shadow(root, 0.235)
 	var whole: bool = h > 2.0
 	var key: String = "column_%.2f" % h
 	var m: ArrayMesh = _cached(key)
@@ -1580,6 +1670,7 @@ static func column(parent: Node3D, at: Vector3, h: float = 3.0, mat: Material = 
 ## (dark inside), two loop handles. About 0.72 m tall.
 static func urn(parent: Node3D, at: Vector3, mat: Material = null, yaw: float = 0.0) -> Node3D:
 	var root: Node3D = _root(parent, at, yaw, "Urn")
+	blob_shadow(root, 0.155)
 	var m: ArrayMesh = _cached("urn")
 	if m == null:
 		var b: Builder = Builder.new()
@@ -1612,6 +1703,7 @@ static func urn(parent: Node3D, at: Vector3, mat: Material = null, yaw: float = 
 ## (wet only by its glint). About 0.5 m tall.
 static func metal_pot(parent: Node3D, at: Vector3, mat: Material = null, yaw: float = 0.0) -> Node3D:
 	var root: Node3D = _root(parent, at, yaw, "Cauldron")
+	blob_shadow(root, 0.32)
 	var m: ArrayMesh = _cached("cauldron")
 	if m == null:
 		var b: Builder = Builder.new()
@@ -1650,6 +1742,7 @@ static func metal_pot(parent: Node3D, at: Vector3, mat: Material = null, yaw: fl
 ## green where the water reaches (the wet_wood material).
 static func dock_post(parent: Node3D, at: Vector3, h: float = 1.1, mat: Material = null, yaw: float = 0.0) -> Node3D:
 	var root: Node3D = _root(parent, at, yaw, "DockPost")
+	blob_shadow(root, 0.14)
 	var key: String = "dockpost_%.2f" % h
 	var m: ArrayMesh = _cached(key)
 	var rm: ArrayMesh = _cached(key + "_rope")

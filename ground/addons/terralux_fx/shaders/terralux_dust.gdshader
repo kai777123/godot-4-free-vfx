@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
 // TERRALUX: everything airborne. One shader for the crawling ring, the middle column and
 // a footstep's single puff - they are the same cloud with different numbers (how far out,
@@ -21,6 +21,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabl
 #include "res://addons/terralux_fx/shaders/terralux_noise.gdshaderinc"
 #include "res://addons/terralux_fx/shaders/terralux_place.gdshaderinc"
 #include "res://addons/terralux_fx/shaders/terralux_surfaces.gdshaderinc"
+#include "res://addons/terralux_fx/shaders/terralux_look.gdshaderinc"
 
 // Puffs per hit slot.
 uniform int per_hit = 12;
@@ -117,6 +118,22 @@ varying vec3 v_light;
 // turns a tight clod into a loose one.
 varying float v_big;
 varying float v_age;
+// v1.1.0: the quad's spin (cos, sin), to turn the made-up ball normal into view space;
+// fragment -> light: the density and the cover of this pixel
+varying vec2 v_spin;
+varying float v_dens;
+varying float v_cover;
+// 0 in the middle of the cloud, 1 on its outside. Per puff, never per pixel: with the sun
+// behind it a cloud is dark in the middle and bright at the edge, and 1c learnt that doing
+// that **inside** one puff draws a bright ring round every puff (SPEC_look_1128 section 11's
+// "sticker"). This is the same gradient taken across the cloud as a whole.
+varying float v_out;
+// Which way is "out of the cloud" on this card, in the card's own unspun frame, and how
+// much this pixel faces that way. Light comes into a cloud from the outside, so only the
+// outward half of a puff's rim is lit from behind; lighting the whole rim draws a closed
+// ring on every puff, which is what 1c and step 5's sixth try both did.
+varying vec2 v_outdir;
+varying float v_face;
 
 void vertex() {
 	int idx = int(UV2.x + 0.5);
@@ -227,13 +244,32 @@ void vertex() {
 		v_light = vec3(lb.x * cs + lb.y * ss, -lb.x * ss + lb.y * cs,
 			dot(tx_sun, INV_VIEW_MATRIX[2].xyz));
 		v_big = big;
+		v_out = tx_sat(length(vec2(length(along), lift))
+			/ max((start_radius + spread) * tx_hit_size(slot), 0.05));
+		vec3 radial = mid - hit;
+		vec2 rb = vec2(dot(radial, right), dot(radial, up));
+		vec2 rq = vec2(rb.x * cs + rb.y * ss, -rb.x * ss + rb.y * cs);
+		v_outdir = length(rq) > 0.0001 ? normalize(rq) : vec2(0.0, 1.0);
+		v_spin = vec2(cs, ss);
 		v_age = clamp(p, 0.0, 1.0);
+		// v1.1.0 (step 5): a puff the camera is standing in. Once a puff is wider than
+		// the distance to it, the only part of its ball still on the frame is the slice
+		// next to where the card is tangent to it, and a tangent arc of a circle that
+		// wide is a **straight line**: the 1c gate's vertical cut at x = 230 was one
+		// puff 8 times wider than its own distance, its edge running 500 px down the
+		// frame. Faded out over the last stretch, by how big it is against how far off
+		// it is, so a small puff may still come close.
+		float cam_d = length(mid - INV_VIEW_MATRIX[3].xyz);
+		float near = smoothstep(0.55, 1.35, cam_d / max(sz, 0.02));
 		v_a = tx_bump(clamp(p, 0.0, 1.0), clamp(peak_at, 0.05, 0.9))
-			* clamp(amount, 0.0, 1.5) * str * tx_level;
+			* clamp(amount, 0.0, 1.5) * str * tx_level * near;
 	} else {
 		v_a = 0.0;
+		v_out = 1.0;
+		v_outdir = vec2(0.0, 1.0);
 		v_light = vec3(0.0, 0.0, 1.0);
 		v_big = 0.0;
+		v_spin = vec2(1.0, 0.0);
 		v_age = 0.0;
 	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
@@ -244,109 +280,171 @@ void fragment() {
 		discard;
 	}
 	int sid = int(v_sid + 0.5);
+	int q = tx_q();
 	vec2 c = UV * 2.0 - 1.0;
 	float d = length(c);
-	// Two scales of noise, and the silhouette is cut out of **their sum against the
-	// radius**, not out of the radius with a little noise on top. That is what makes a
-	// puff a handful of lobes with torn gaps between them instead of a round blob with a
-	// fuzzy edge: PASS.md N2 measures how far the outline of one puff wanders from a
-	// circle, and the old form answered 0.07 (a disc) where a cloud is 0.25 and up.
-	// The second octave set drifts with the puff's age, so a clod opens up as it rises.
-	vec2 sp = vec2(v_seedf * 3.1, v_seedf * 1.7);
-	float lobes = tx_dust_fbm(UV * 3.1 + sp, 3);
-	float tears = tx_dust_fbm(UV * (7.5 + 5.0 * v_big) + sp * 1.7
-		+ vec2(v_age * 0.6), 2);
-	float shape = (1.0 - d * 1.2)
-		+ billow * ((lobes - 0.5) * 1.05 + (tears - 0.5) * 0.42);
-	// Soft on the big ones, crisp on the small ones: a big soft puff behind a small hard
-	// one is most of what reads as depth in a cloud.
-	float edge = 0.10 + 0.22 * v_big;
-	float body = smoothstep(0.02, 0.02 + edge, shape);
-	// ... and zero by d = 0.95 whatever the noise says, or the quad shows its corners.
-	body *= 1.0 - smoothstep(0.70, 0.94, d);
-	float lump = lobes;
+	if (d >= 1.0) {
+		discard;
+	}
+	// v1.1.0 (SPEC_look_1128 section 4): the puff is a density, not a cut-out. A ball
+	// sat(1 - d^2)^1.5 times a turbulent fbm (quintic, each octave turned 37 degrees, its
+	// coordinates pushed about by a second noise - `curl` is how far), and the edge is where
+	// that density runs out: there is no threshold, so there is no line and no corner.
+	// `billow` is how much the fbm bites. The edge eats inward with age (e 0.15 -> 0.6), so an
+	// old puff thins out and tears instead of shrinking as a disc.
+	// the puff's own offset into the noise, folded small: v_seedf carries the node's seed and
+	// can run into the millions, where a float has no fraction left and the noise went to
+	// flat squares (look1128 1c)
+	vec2 sp = vec2(fract(v_seedf * 0.1031), fract(v_seedf * 0.0713)) * 61.0;
+	vec2 uvp = UV * 3.4 + sp;
+	float warp = 0.35 * curl / 0.55;
+	vec2 wsl;
+	float wx = tx_fbm5_d(uvp * 0.9 + vec2(5.2, 1.3) + vec2(v_age * 0.4), 2, wsl);
+	float wy = tx_noise5(uvp * 0.9 + vec2(1.7, 9.2) - vec2(v_age * 0.3));
+	vec2 wp2 = uvp + (vec2(wx, wy) - 0.5) * 2.0 * warp * 2.6;
+	vec2 fsl;
+	// 4 octaves at most (5 put a slam's peak over SPEC_look_1128's 1.5 ms)
+	int oct = q == 0 ? 2 : (q == 1 ? 3 : 4);
+	float fb = tx_fbm5_d(wp2 + vec2(v_age * 0.6), oct, fsl);
+	// ... and a second fbm in metres, so a big puff tears as finely as a small one: in the
+	// puff's own UV a 4 m puff tore in 1 m pieces and its edge ran straight across the
+	// frame for hundreds of pixels (look1128 1c)
+	vec3 wq = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// step 5: 3 octaves where 1c had 2. The finest is 8 cm, which is what tears the
+	// faint outer skin of a big puff; with 2 the skin's 10 % line followed the ball's
+	// own circle and ran straight for 25 px (SPEC_look_1128 section 9: 18).
+	float fw = tx_fbm5(vec2(wq.x + 0.7 * wq.y, wq.z - 0.5 * wq.y) * 3.0 + sp, q == 0 ? 2 : 3);
+	fb = mix(fb, fw, 0.45);
+	// kept before the stretch below, so it still has the fine detail the stretch flattens:
+	// this is what the floor's cut is roughened with (see `jit`)
+	float fmix = fb;
+	// value-noise fbm sits in about 0.3..0.7: stretched to 0..1 so it can tear the edge
+	fb = tx_sat((fb - 0.5) * 2.6 + 0.5);
+	float ball = pow(tx_sat(1.0 - d * d), 1.5);
+	float dens = ball * (0.35 + 1.3 * mix(0.5, fb, clamp(billow, 0.0, 2.0)));
+	// step 5: the faint outer skin. Out there the density runs out so slowly that its
+	// 10 % line follows the ball's own circle for 30 px at a time; one fine octave, worth
+	// nothing in the middle and +-80 % at the rim, tears that skin into the threads a
+	// cloud's edge is made of. 15 px across at the close camera, so it breaks a run
+	// shorter than the 18 px the gate allows.
+	float rim_t = tx_sat((d - 0.2) / 0.8);
+	float rim_n = (tx_vnoise2(wp2 * 11.0 + vec2(31.7, 5.1)) - 0.5)
+		+ (tx_vnoise2(wp2 * 23.0 + vec2(7.3, 41.9)) - 0.5) * 0.5;
+	dens *= 1.0 + rim_t * rim_n * 1.45;
+	// ... and nothing at all in the card's outer 15 %. The tear above lifts the density
+	// right out to d = 1, where `discard` then chops it along the card's own circle, and
+	// on a card wider than the frame that circle is **straight** where it is tangent to
+	// the screen - the wedges with square corners the slam's backlit column showed. Out
+	// here the ball is worth 0.01 anyway, so nothing visible is lost.
+	dens *= smoothstep(1.0, 0.82, d);
+	float e = mix(0.15, 0.6, v_age);
+	float cover = tx_sat((dens - e) / (1.0 - e));
+	if (cover <= 0.0) {
+		discard;
+	}
+	// step 5: where a card meets the floor - either of the two ways below - the fade is
+	// a plane cut across a card that faces the camera, which on the screen is a
+	// **straight line**, and the 1c gate measured 40 px of it. The same noise that tears
+	// the cloud is worth +-12 cm of floor here, so the cut is as ragged as the cloud is.
+	// -1..1, fine in pixels whatever the puff's size (the puff's own fbm) and fine in
+	// metres whatever the screen (the world fbm): the two together break the cut at both
+	// ends of the frame.
+	float jit = (fmix - 0.5) * 1.4 + (fw - 0.5) * 0.6;
 	float soft = 1.0;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	float raw = texture(tx_depth, SCREEN_UV).r;
 	vec4 ndc = vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 	vec4 view = INV_PROJECTION_MATRIX * ndc;
 	view.xyz /= view.w;
-	soft = clamp((-view.z - (-VERTEX.z)) / max(soft_metres, 0.001), 0.0, 1.0);
+	float gap = -view.z - (-VERTEX.z);
+	// The fade is **at least 10 px wide**, not 40 cm deep. A card faces the camera, so the
+	// floor cuts it along a line of equal depth - a straight line across the screen - and
+	// at the bottom of the frame, where a metre of floor is a few pixels, 40 cm of fade is
+	// a hard edge (the 1c gate measured 33 to 40 px of it). Roughened by the same noise
+	// that tears the cloud, by most of the band's own width, so the cut is never a line.
+	float band = max(soft_metres, fwidth(gap) * 10.0);
+	soft = clamp((gap + jit * band * 0.8) / band, 0.0, 1.0);
 #else
-	// Only the very bottom of the quad, or Compatibility loses about a third of the
-	// cloud that the depth branch keeps and the renderers stop agreeing (PASS.md G8:
-	// measured 2.17 at UV.y * 2.2, where the limit is 1.6).
-	soft = clamp(0.35 + UV.y * 3.0, 0.0, 1.0);
+	soft = clamp(0.35 + UV.y * 3.0 + jit * 0.25, 0.0, 1.0);
 #endif
+	// and the floor itself: the cloud thins out over its last 25 cm above it. SPEC_look_1128
+	// had 6 cm; at the demo's grazing angles a fade that short drew the floor's line straight
+	// across every quad standing in it (look1128 1c)
+	vec3 wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float above = dot(wpos - tx_origin, normalize(tx_gy));
+	float hband = max(0.25, fwidth(above) * 10.0);
+	soft *= smoothstep(0.0, hband, above + jit * hband * 0.8);
+	// the colour: the floor's dust, pulled 30 % toward grey
 	vec3 col = mix(tx_col_dust.rgb, tx_surf_dust(sid), 0.5);
-	col *= 0.82 + 0.45 * lump;
-	// The puff is lit as if it were a ball: a normal is made up out of the quad (flat at
-	// the edge, facing the camera in the middle), bent by the same noise that cut the
-	// silhouette, and turned against tx_sun. Unshaded, so this costs one dot product and
-	// works the same on all three renderers - and it is the whole difference between a
-	// cloud and a sticker.
-	vec3 n = normalize(vec3(c * 0.95 + vec2(tears - 0.5, lobes - 0.5) * 1.1,
-		sqrt(max(1.0 - min(d * d, 1.0), 0.04))));
-	float ndl = dot(n, v_light);
-	float key = smoothstep(-0.45, 0.70, ndl);
-	// The shadow side is not just darker, it is cooler: it is lit by the sky and the lit
-	// side by the sun. Pulling only the value apart leaves a grey cloud with a grey
-	// shadow, which at 640 px is a flat disc again.
-	vec3 shadow_side = col * mix(vec3(1.0), vec3(0.34, 0.40, 0.56), clamp(shade_depth, 0.0, 1.0));
-	vec3 lit_side = col * mix(vec3(1.0), vec3(1.20, 1.13, 1.02), clamp(shade_depth, 0.0, 1.0));
-	col = mix(shadow_side, lit_side, key);
-	// A thin bright edge where the sun grazes the rim of the puff - the one thing that
-	// says "this is thick" about something you can see through.
-	col += lit_side * 0.20 * clamp(shade_depth, 0.0, 1.0)
-		* smoothstep(0.55, 0.95, d) * smoothstep(0.1, 0.6, ndl);
-	// Compatibility blends transparency in sRGB space, where the same alpha over the same
-	// floor lands about half as far from it as the linear blend of the other two
-	// renderers does (measured: peak 0.158 against 0.314). PASS.md G8 gives the three
-	// renderers a factor of 1.6 of each other, and this is what closes it - which is also
-	// why the Web demo and the store GIF show the same cloud.
-	//
-	// Mostly in the colour and hardly at all in the alpha, on purpose: pushing the alpha
-	// instead lifted the faint outer edge of the cloud over the 0.06 that counts as a
-	// changed pixel and the measured size of the effect jumped from 330 px to 498.
-	float a = clamp(v_a * body * soft * tx_col_dust.a * opacity * 2.0, 0.0, 1.0);
-	// Compatibility blends in sRGB space, where the same alpha over the same floor does
-	// not land where a linear blend puts it. Rounds 2 and 3 corrected it with constants
-	// - a colour multiply of 1.45, then an alpha curve a + 1.3*a*(1-a) - and each of
-	// them closed PASS.md G8 on one floor and opened it on the other: measured 1.31 on
-	// DIRT_FIELD (the cloud too weak here) and 1.81 on SAND_FLATS (too strong), where
-	// the limit is 1.6. A constant cannot be right on two floors at once, because the
-	// error is a curve in the floor's own brightness.
-	// `tx_blend_alpha` solves it instead (terralux_place.gdshaderinc). It needs the
-	// colour that is actually going to be drawn, so the gain goes on first.
+	float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+	col = mix(col, vec3(lum), 0.3);
+	// the normal: the ball, bent by the fbm's slope, turned from the quad's spin into view space
+	vec2 nb = c * 0.95 - fsl * 0.5 * 0.35;
+	vec3 nq = normalize(vec3(nb, sqrt(max(1.0 - min(dot(nb, nb), 1.0), 0.04))));
+	vec3 nv = vec3(nq.x * v_spin.x - nq.y * v_spin.y, nq.x * v_spin.y + nq.y * v_spin.x, nq.z);
+	NORMAL = normalize(nv);
+	// the underside takes a quarter of the floor's colour (the light bounced off it)
+	vec3 nw = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	col = mix(col, tx_col_ground.rgb * 1.4, 0.25 * tx_sat(-dot(nw, normalize(tx_gy))));
+	// step 5: with the sun behind it the deep middle of a cloud goes dark, and most of
+	// what lights it here is the sky's ambient, which light() never sees. Taken off the
+	// colour so the ambient goes with it (light() does the key light's half).
+	vec3 to_cam = normalize(INV_VIEW_MATRIX[3].xyz - wpos);
+	float bl_f = tx_sat(-dot(to_cam, normalize(tx_sun)));
+	col *= 1.0 - 0.55 * bl_f * (1.0 - v_out) * (1.0 - 0.5 * tx_sat(dot(normalize(c + vec2(0.0001)), v_outdir)));
+	v_dens = dens;
+	v_cover = cover;
+	v_face = tx_sat(dot(normalize(c + vec2(0.0001)), v_outdir));
+	// x3 where the old cut-out had x2: a density thins its own edge, so the same opacity
+	// read as half the cloud (look1128 1c); the 0.55 ceiling below still holds
+	float a = (1.0 - exp(-2.2 * cover)) * v_a * soft * tx_col_dust.a * opacity * 3.0;
+	// young lumps at most 0.55
+	a = min(a, 0.55);
 	col = tx_compat_col(col);
 	float near_floor = 1.0;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// Every Compatibility correction below assumes the floor is what is behind the puff
-	// (README, Known limitations). High in a column the sky is behind it instead, and
-	// there the corrections pushed the faint corners of each quad into view as squares
-	// (QA of 2026-10-14). So they fade out between 1.2 m and 2.4 m above the floor.
-	float h = dot((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - tx_origin, normalize(tx_gy));
-	near_floor = 1.0 - smoothstep(1.2, 2.4, h);
-	// QA of 2026-10-14: after the blend-space solve the Compatibility cloud still covered
-	// a third of the floor the Forward+ one did (changed pixels 0.013 against 0.039 on the
-	// hero's dust layer) - the sRGB blend loses the thin outer puffs that make most of
-	// the cloud's area. Each fragment is drawn as if it were TX_COMPAT_DUST_LAYERS of
-	// itself stacked, 1 - (1 - a)^k, which thickens the thin edge and leaves a solid
-	// core alone. Compatibility only; measured on the look shots of four floors.
-	// Only where the dust is lighter than the floor behind it: over pale sand the sRGB
-	// blend already carries the cloud as far as Forward+ does, and thickening or
-	// lightening it there made it bigger and brighter (PASS.md G8 size 0.13 -> 0.21).
-	// So it is also faded out over pale floors (0.62 to 0.76 of this measure, which the
-	// probe put at about 0.50 for STONE_YARD and 0.80 for SAND_FLATS).
+	// (README, Known limitations); faded out between 1.2 m and 2.4 m above the floor.
+	near_floor = 1.0 - smoothstep(1.2, 2.4, above);
 	float over = clamp((tx_screen_l(col) - tx_screen_l(tx_col_ground.rgb)) * 6.0, 0.0, 1.0)
 		* (1.0 - smoothstep(0.62, 0.76, tx_lin_to_srgb(tx_screen_l(tx_col_ground.rgb))))
 		* near_floor;
 	a = 1.0 - pow(1.0 - a, mix(1.0, TX_COMPAT_DUST_LAYERS, over));
-	// And a little lighter: the shadow side of a puff came out darker than the floor
-	// there (it never does on Forward+), and the cloud lifted the floor about half as much.
 	col *= mix(1.0, TX_COMPAT_DUST_GAIN, over);
 #endif
 	a = mix(a, tx_blend_alpha_stack(a, col), near_floor);
 	ALBEDO = col;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
 	ALPHA = a;
+}
+
+void light() {
+	// SPEC_look_1128 section 4: wrapped 0.6 round the terminator, the dense core a third
+	// darker (light does not get through it), and the thin edge lit from behind
+	float ndl = dot(NORMAL, LIGHT);
+	float thick = tx_sat(v_dens);
+	float bl = tx_sat(dot(VIEW, -LIGHT));
+	// v1.1.0 (step 5): with the sun behind it, the deep middle of a cloud is the darkest
+	// thing in the frame - the light has to come the whole way through it - while the
+	// thin edge is the brightest. 1c raised the edge alone and every puff turned into a
+	// glowing ring; this lowers the **middle**, which has no edge of its own to draw, and
+	// only while the sun is behind (a side-lit puff keeps the shape it had). Squared, so
+	// it is the densest core and not the whole cloud that goes dark.
+	float core_block = 1.0 - 0.75 * bl * (1.0 - v_out);
+	float wrap = tx_wrap_diffuse(ndl, 0.6) * (1.0 - 0.35 * thick) * core_block;
+	// SPEC_look_1128 as written: pow(., 4) * 1.2 * (1 - a). Taken per unit of cover (brighter
+	// thin edges) it met the backlit-rim number but drew every puff as a glowing ring (1c)
+	// wider in angle and twice as strong as 1c's, because what has to come out of it is
+	// the **difference** between the thin edge and the middle, and the middle is now being
+	// held down (above) instead of the edge being pushed up on its own
+	// Per puff, not per pixel. Anything here that reads `v_cover` is brightest exactly
+	// where a puff thins out, which is its own rim, and a heap of puffs with lit rims is
+	// a heap of rings - 1c drew that, and so did step 5's sixth and seventh tries. What
+	// is left is the one thing that is true of a cloud and not of a puff: the light gets
+	// in from the outside, so the puffs out there are the bright ones.
+	float back = pow(bl, 3.0) * 2.1 * (1.0 - v_cover) * (0.2 + 1.2 * v_out)
+		* (0.2 + 1.0 * v_face);
+	// shade_depth 0 is the flat cloud of before: the same light all over
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(0.55, wrap + back, clamp(shade_depth, 0.0, 1.0)) * ATTENUATION;
 }

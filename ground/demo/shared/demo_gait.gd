@@ -37,7 +37,7 @@ extends Node
 ## Emitted when walk_to() has stopped at its point.
 signal arrived
 
-const DEMO_KIT_VERSION: int = 10
+const DEMO_KIT_VERSION: int = 17
 ## The walker's bones (DemoFigure.walker() builds them in this order). ".L" is the figure's own
 ## left (+X: it faces +Z).
 const BONES: Array[String] = ["hips", "spine", "chest", "neck", "head",

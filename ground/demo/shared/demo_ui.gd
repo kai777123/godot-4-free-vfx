@@ -1,9 +1,11 @@
 extends CanvasLayer
 ## On-screen help shared by the TERRALUX demo scenes (only used by the demos).
-## Top left: scene title, one line about what it shows, and the code behind it.
+## Top left (or top right, `card_right`): scene title, one line about what it shows, and the
+## code behind it.
 ## Bottom: a bar of buttons (mouse and touch) that also show their keyboard key.
-## H or ?: a help card with every control. The first demo scene opened shows the card once
-## as a start screen; clicking it also gives the browser canvas keyboard focus.
+## H or ?: a help card with every control. The first demo scene opened shows a small start note
+## (the store name, the main keys, "H  All controls") above the button bar; it covers nothing,
+## needs no click and fades after a few seconds (v5).
 ## Small or narrow screens (phones, a small browser window, an itch.io embed cut off by a narrow
 ## page): the UI is scaled up so the text stays readable, long lines wrap, the bottom buttons wrap
 ## onto more rows, and everything stays inside the part of the canvas the browser really shows.
@@ -15,10 +17,40 @@ extends CanvasLayer
 ## This file is generated from WS/shared/demo_ui/demo_ui.gd by tools/vfxpack/demo_ui_sync.py:
 ## the product strings and colours come from <product>/pack.json ("demo_ui"). Edit the shared
 ## file, then run demo_ui_sync.py --write; DEMO_UI_VERSION says which revision this copy is.
+## The revisions before the current one are kept in WS/shared/demo_ui/versions/.
 
 ## Revision of the shared demo UI this copy was generated from (checked by build_dist.py when
 ## demo_ui.managed is on). Bump it in the shared file whenever its behaviour changes.
-const DEMO_UI_VERSION: int = 1
+## 2 (2026-10-16): the info card of ATMOLUX demo_card.gd - 26 / 19 / 18 px text by default
+## (pack.json demo_ui.card_px) and `card_right` / place_card() for the top right corner.
+## 3 (2026-10-26): `watch_warmup(w)` puts "Loading effects N / M" under the start card's key note
+## while the warm-up runs (one job per frame, kit v5); the long-first-load
+## sentence is gone - the default load_note is empty - and the page's first-visit note
+## (web_note.js) is cleared two frames after the card is up (godot-vfx-pack 2b-1b).
+## 4 (2026-10-27): a store name too long for one line on the start card shrinks (60/46 px down to
+## 34) before it wraps (JANULUX at 960x540 left "4" alone on a second line).
+## 5 (2026-10-31): no start card. The first scene plays at once, with a small start note above the
+## button bar instead (store name, the first help row, "H  All controls", "Loading effects N / M"),
+## which fades CHIP_SECONDS after the first effect is up. On a browser's first visit
+## is_help_open() stays true for the warm-up, so the kit's runner still builds slot 0 on what the
+## lead jobs compiled and starts its timers only when the hold ends; the note then calls
+## window.fxPreviewDone() / fxNoteDone() (the page's loading clip, shared/web_shell, or
+## web_note.js goes away). With the loading clip on the page the hold lasts until the whole
+## warm-up is done (the progress goes to window.fxLoad(done, total)): BLASTLUX 2026-10-31, slot 0
+## built at lead_ready froze for 8 s in a flat unlit stage right after the clip faded. Without the
+## clip (Godot's own shell) it ends at `lead_ready`, as the card's click did before.
+## 6 (2026-10-31): pack.json demo_ui.release picks when the hold on the first scene ends. "all"
+## (default, as v5): the whole warm-up is done. "lead": slot 0's jobs are done AND the stage is back
+## to its real look (stage.is_lite() false); the rest of the warm-up goes on after the switch, one
+## job per 8 frames as before. The 60 s safety is counted in Time.get_ticks_msec, not in frames
+## (a frozen frame of several seconds used to push it to 80 s). In "lead" mode the warm-up's
+## gap_frames is set to 8 at the switch so no job runs in the two frames the page-ready call waits. v5 is in versions/demo_ui_v5.gd.
+## 6.1 (2026-11-01, studio rollout): with a kit 13 stage (lite_ghosts) "lead" ends the hold when
+## slot 0's jobs are drawn, without waiting for the stage (the kit 13 warm-up restores it after the
+## switch); older stages are waited for as before. _release() still starts slot 0 again.
+const DEMO_UI_VERSION: int = 6
+## When the first scene's hold ends: "all" or "lead" (pack.json demo_ui.release).
+const RELEASE_AT: String = "lead"
 
 ## Emitted when the help card closes (a demo that pauses behind the card can resume on it).
 signal help_closed
@@ -39,6 +71,18 @@ const NARROW_W: float = 900.0
 ## Below this height (in UI units) the help card and the playground tool list get shorter.
 const SHORT_H: float = 600.0
 const MARGIN: float = 16.0
+## Seconds the start note stays after the first effect is up, then one more to fade.
+const CHIP_SECONDS: float = 8.0
+## Frames the start note waits for a warm-up to watch (watch_warmup) before it lets the scene run.
+const HOLD_WAIT_FRAMES: int = 30
+## Longest the first scene is held for its warm-up, in seconds, whatever happens.
+const HOLD_MAX_SECONDS: float = 60.0
+## The info card's text: title, the line about it, the code. ATMOLUX step 8 (t1) took them
+## from 34 / 22 / 18 to 26 / 19 / 18: at 34 the card was a slab across the top of the frame,
+## over the very window the beam came from. Nothing goes below 18 px (demo rule 7).
+const CARD_TITLE_PX: int = 26
+const CARD_DESC_PX: int = 19
+const CARD_CODE_PX: int = 18
 ## The help card may shrink to this much to fit a short screen. 0.85 keeps its text above ~14 px;
 ## a pack with a long store name and the load note goes to 0.75 (in a 390 px wide itch embed its
 ## text is then ~12 px, still on screen).
@@ -57,11 +101,15 @@ var overlay: Control
 var help_heading: String = ""
 ## Big title and the line under it on the help card / start screen (store name, not code name).
 var card_title: String = "Free Footstep & Landing Dust VFX for Godot 4"
-var card_subtitle: String = "Cracks, rock shards, dust and footprints  -  61 presets  -  live demo"
+var card_subtitle: String = "Cracks, rock shards, dust and footprints  -  69 presets  -  live demo"
 ## Rows of the help card: {"keys": PackedStringArray, "text": String}. "<" and ">" draw arrow keys.
 var help_rows: Array[Dictionary] = []
 ## The part of the canvas the UI lives in (the part on screen), in UI units, scaled by _k.
 var frame: Control
+## The info card in the top right corner instead of the top left: a scene whose effect
+## starts in the top left (a window, a beam) sets it. Followed every frame, because the
+## card's width changes with the caption and the frame's with the window.
+var card_right: bool = false
 ## Web only: extra points a scene wants an automated walkthrough to be able to click (a range
 ## puts its target panels here, because its camera swings and their screen position changes
 ## every frame). Name -> position in viewport units. Published with the buttons, see _publish_ui.
@@ -75,11 +123,11 @@ var _help_frame: Control
 var _card: PanelContainer
 var _card_sb: StyleBoxFlat
 var _card_box: VBoxContainer
+var _load_note: Label
+var _load_base: String = ""
 var _prompt: Label
 var _card_title: Label
 var _card_wrap: Array[Label] = []
-var _load_note: Label
-var _load_text: String = ""
 var _card_grid: GridContainer
 var _card_keys: Array[Control] = []
 var _card_descs: Array[Label] = []
@@ -95,7 +143,24 @@ var _vis: Vector2 = Vector2(0.0, 1.0)
 var _vis_poll: float = 0.0
 var _pub_poll: float = 0.0
 var _narrow: bool = false
+var _card_moved: bool = false
 var _short: bool = false
+var _chip_box: CenterContainer
+var _chip: PanelContainer
+var _chip_title: Label
+var _chip_keys: Label
+var _chip_load: Label
+## True while the first scene waits for the warm-up (a browser's first visit, see watch_warmup).
+var _hold: bool = false
+var _hold_frames: int = 0
+var _hold_start_ms: int = 0
+var _lead_hit: bool = false
+var _warm_node: Node
+var _watching: bool = false
+## The page has the loading clip (shared/web_shell): the hold lasts the whole warm-up.
+var _clip: bool = false
+## Seconds since the start note's countdown began (-1 = not yet).
+var _chip_t: float = -1.0
 
 
 func _init() -> void:
@@ -125,9 +190,9 @@ func _ready() -> void:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 2)
 	_info.add_child(v)
-	title_label = _label(34, TITLE)
-	desc_label = _label(22, TEXT)
-	code_label = _label(18, DIM)
+	title_label = _label(CARD_TITLE_PX, TITLE)
+	desc_label = _label(CARD_DESC_PX, TEXT)
+	code_label = _label(CARD_CODE_PX, DIM)
 	v.add_child(title_label)
 	v.add_child(desc_label)
 	v.add_child(code_label)
@@ -163,6 +228,7 @@ func _ready() -> void:
 	_hint_box.visible = false
 
 	_build_overlay()
+	_build_chip()
 	if OS.get_cmdline_user_args().has(NO_UI_ARG):
 		visible = false
 	get_viewport().size_changed.connect(_layout)
@@ -175,6 +241,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if overlay.visible:
 		_prompt.modulate.a = 0.6 + 0.4 * (0.5 + 0.5 * sin(_clock * 4.0))
+	_chip_step(delta)
 	if OS.has_feature("web"):
 		_vis_poll -= delta
 		if _vis_poll <= 0.0:
@@ -184,6 +251,11 @@ func _process(delta: float) -> void:
 		if _pub_poll <= 0.0:
 			_pub_poll = 0.2
 			_publish_ui()
+	# Only once the card has been sent right: a scene that places the card itself (the
+	# ATMOLUX demo_card.gd of DEMO_UI_VERSION 1) keeps doing so.
+	if card_right or _card_moved:
+		place_card(card_right)
+		_card_moved = card_right
 	_sync()
 
 
@@ -206,6 +278,19 @@ func set_info(title: String, description: String, code: String) -> void:
 	code_label.text = code
 	code_label.visible = code != ""
 	_layout_info()
+
+
+## Puts the info card in the top left or the top right corner (a compare and an assignment;
+## _process calls it every frame with `card_right`).
+func place_card(right: bool) -> void:
+	if left_column == null or frame == null:
+		return
+	var x: float = MARGIN
+	if right:
+		var w: float = left_column.get_combined_minimum_size().x
+		x = maxf(MARGIN, frame.size.x - w - MARGIN)
+	if not is_equal_approx(left_column.position.x, x):
+		left_column.position.x = x
 
 
 ## One line above the button bar saying what a click does here. Empty hides it.
@@ -305,6 +390,7 @@ func set_button_selected(b: PanelContainer, on: bool) -> void:
 ## Shows the help card. `first` = start screen wording ("click to start"), which is also where
 ## the long first load is announced, so nobody thinks the page is broken.
 func show_help(first: bool) -> void:
+	_chip_box.visible = false
 	for c in _card_box.get_children():
 		_card_box.remove_child(c)
 		c.queue_free()
@@ -323,6 +409,8 @@ func show_help(first: bool) -> void:
 	_card_wrap.append(s)
 	var gap: Control = Control.new()
 	gap.custom_minimum_size = Vector2(0, 10)
+	# A spacer must not eat the click that closes the card (GLYPHLUX step 10: a click at y 300 landed on it).
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card_box.add_child(gap)
 	if help_heading != "":
 		var hh: Label = _label(25, TITLE, 0)
@@ -359,13 +447,16 @@ func show_help(first: bool) -> void:
 	_card_box.add_child(note)
 	_card_wrap.append(note)
 	if first:
-		_load_note = _label(19, DIM, 0)
-		_load_note.text = _load_text
-		_load_note.visible = _load_text != ""
-		_load_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_card_box.add_child(_load_note)
-		_card_wrap.append(_load_note)
+		var load_note: Label = _label(19, DIM, 0)
+		_load_base = ""
+		load_note.text = _load_base
+		load_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_card_box.add_child(load_note)
+		_card_wrap.append(load_note)
+		_load_note = load_note
+		_clear_page_note()
 	var gap2: Control = Control.new()
+	gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap2.custom_minimum_size = Vector2(0, 6)
 	_card_box.add_child(gap2)
 	_prompt = _label(28, ACCENT, 0)
@@ -377,22 +468,50 @@ func show_help(first: bool) -> void:
 	overlay.visible = true
 
 
-## Shows a warm-up's progress on the start card while it runs, and takes the line away when it is
-## done. Call it before or after the card goes up.
-func watch_warmup(w: Node) -> void:
-	w.connect("progress", func(done: int, total: int) -> void:
-		_set_load_text("Loading effects %d / %d" % [done, total]))
-	w.connect("finished", func() -> void:
-		_set_load_text(""))
-
-
-func _set_load_text(text: String) -> void:
-	_load_text = text
-	if not is_instance_valid(_load_note):
+## Web only: removes the page's first-visit note (web_note.js) two frames after the card is
+## on screen. The note covers the empty canvas before that; once the card is up it is in the way.
+func _clear_page_note() -> void:
+	if not OS.has_feature("web"):
 		return
-	_load_note.text = text
-	_load_note.visible = text != ""
-	_layout_help()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	JavaScriptBridge.eval("window.fxNoteDone && window.fxNoteDone()")
+
+
+## Puts "Loading effects N / M" on the start card while a warm-up (kit v5, signals `progress` and
+## `finished`) runs. Call it after the UI exists; works whenever the card is built.
+func watch_warmup(w: Node) -> void:
+	_watching = true
+	_warm_node = w
+	if RELEASE_AT == "lead":
+		# slot 0's jobs are done: lead_ready (kit warm-up), first_ready (progressive warm-up), or the
+		# first finished job when the warm-up has neither (ice).
+		if w.has_signal(&"lead_ready"):
+			w.connect("lead_ready", func() -> void: _lead_hit = true)
+		elif w.has_signal(&"first_ready"):
+			w.connect("first_ready", func() -> void: _lead_hit = true)
+		else:
+			w.connect("progress", func(done: int, _total: int) -> void:
+				if done >= 1:
+					_lead_hit = true)
+	if OS.has_feature("web"):
+		_clip = str(JavaScriptBridge.eval("document.getElementById('fx-preview') ? '1' : ''", true)) == "1"
+	var clip: bool = _clip
+	w.connect("progress", func(done: int, total: int) -> void:
+		if is_instance_valid(_load_note):
+			_load_note.text = ("%s  " % _load_base if _load_base != "" else "") + "Loading effects %d / %d" % [done, total]
+		_chip_load.text = "Loading effects %d / %d" % [done, total]
+		_chip_load.visible = true
+		if _hold and clip:
+			JavaScriptBridge.eval("window.fxLoad && window.fxLoad(%d, %d)" % [done, total]))
+	w.connect("finished", func() -> void:
+		if is_instance_valid(_load_note):
+			_load_note.text = _load_base
+		_chip_load.visible = false
+		_release())
+	if not clip and w.has_signal(&"lead_ready"):
+		# Connected after the runner's own handler, so slot 0 is built before the timers start.
+		w.connect("lead_ready", _release)
 
 
 func hide_help() -> void:
@@ -402,20 +521,156 @@ func hide_help() -> void:
 		help_closed.emit()
 
 
+## True while the help card is up, and on a browser's first visit while the first scene waits for
+## the warm-up (the kit's runner holds slot 0 and its timers on this).
 func is_help_open() -> bool:
-	return overlay != null and overlay.visible
+	return overlay != null and (overlay.visible or _hold)
 
 
-## Shows the help card as a start screen the first time any demo scene opens (not again
-## after switching scenes, and never in the automated test runs).
+## Shows the start note the first time any demo scene opens (not again after switching scenes,
+## and never in the automated test runs). On a browser's first visit (or --webwarm) it also holds
+## the first scene for the warm-up, see is_help_open().
 func show_intro_once() -> void:
 	if Engine.has_meta(INTRO_META):
 		return
 	Engine.set_meta(INTRO_META, true)
-	for a in OS.get_cmdline_user_args():
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	for a in args:
 		if NO_INTRO_ARGS.has(a) or a.begins_with("--slot="):
 			return
-	show_help(true)
+	_show_chip()
+	_hold = (OS.has_feature("web") or args.has("--webwarm")) and not args.has("--nowarm")
+	_hold_start_ms = Time.get_ticks_msec()
+	if not _hold:
+		_chip_t = 0.0
+		_page_ready()
+
+
+# ------------------------------------------------------------------ start note (v5)
+
+func _build_chip() -> void:
+	_chip_box = CenterContainer.new()
+	_chip_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_chip_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_chip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chip_box.visible = false
+	frame.add_child(_chip_box)
+	_chip = _panel(Color(0.05, 0.04, 0.03, 0.78), 10, 20, 8)
+	_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chip_box.add_child(_chip)
+	var v: VBoxContainer = VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	_chip.add_child(v)
+	_chip_title = _label(24, ACCENT)
+	_chip_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_chip_title)
+	_chip_keys = _label(19, TEXT)
+	_chip_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_chip_keys)
+	_chip_load = _label(18, DIM)
+	_chip_load.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chip_load.visible = false
+	v.add_child(_chip_load)
+
+
+## The note's text: the store name, then the first help row and the help key on one line.
+func _show_chip() -> void:
+	_chip_title.text = card_title
+	var line: String = ""
+	if not help_rows.is_empty():
+		var keys: PackedStringArray = help_rows[0]["keys"]
+		var names: Dictionary = {"<": "Left", ">": "Right"}
+		var shown: PackedStringArray = PackedStringArray()
+		for k in keys:
+			shown.append(str(names.get(k, k)))
+		line = "%s  %s      " % [" / ".join(shown), str(help_rows[0]["text"])]
+	_chip_keys.text = line + "H  All controls"
+	_chip.modulate.a = 1.0
+	_chip_box.visible = true
+	_layout_chip()
+
+
+## Ends the hold on the first scene: the runner's timers start (help_closed), and two frames
+## later, with the first effect drawn, the page's loading clip / note goes away. Behind the clip
+## the first scene was built at lead_ready and its story (a grenade rolling in, tweens that do
+## not wait for the timers) has long played out, so the kit's runner (this UI's parent, with
+## enter(i) and slot) starts it again: the visitor sees it from the beginning.
+func _release() -> void:
+	if not _hold:
+		return
+	_hold = false
+	_chip_t = 0.0
+	if RELEASE_AT == "lead" and is_instance_valid(_warm_node) and &"gap_frames" in _warm_node:
+		# The page-ready call waits two frames; without a gap the next warm-up job (seconds of
+		# shader compile) runs in the first of them and the switch comes that much later.
+		_warm_node.set(&"gap_frames", 8)
+	var r: Node = get_parent()
+	# 6.1: only when the scene has been playing for a while behind the clip. With "lead" and a kit 13
+	# stage the hold ends a frame or two after slot 0 is built: starting it again then freed what its
+	# tweens were about to call (BLASTLUX web_check: "Lambda capture at index 0 was freed").
+	var played: Variant = r.get(&"slot_time") if r != null else null
+	var pt: float = played if played is float else 99.0
+	var fresh: bool = pt < 1.0
+	if _clip and not fresh and r != null and r.has_method(&"enter") and r.get(&"slot") is int:
+		r.call(&"enter", r.get(&"slot"))
+	help_closed.emit()
+	_page_ready()
+
+
+## True when the warm-up has no stage in its quick (lite) look any more.
+func _stage_back() -> bool:
+	if not is_instance_valid(_warm_node):
+		return true
+	var v: Variant = _warm_node.get(&"stage")
+	if not (v is Object) or not is_instance_valid(v):
+		return true
+	var st: Object = v
+	if st.has_method(&"lite_ghosts"):
+		# 11/01 (kit 13): no wait for the stage. dissolve's first effect was up at 20 s and the
+		# switch came at 52 s; the kit 13 warm-up brings the stage back after the switch, out of
+		# sight (hidden copies), and swaps it at once. Older stages are still waited for.
+		return true
+	if st.has_method(&"is_lite"):
+		var lite: Variant = st.call(&"is_lite")
+		return not (lite is bool and lite == true)
+	return true
+
+
+func _page_ready() -> void:
+	if not OS.has_feature("web"):
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	JavaScriptBridge.eval("window.fxNoteDone && window.fxNoteDone(); window.fxPreviewDone && window.fxPreviewDone()")
+
+
+func _chip_step(delta: float) -> void:
+	if _hold:
+		_hold_frames += 1
+		# A scene with no warm-up to watch, or one that never ends: let it run anyway. The time
+		# is the clock, not the frames: one frame can take seconds while a shader compiles.
+		var held_s: float = float(Time.get_ticks_msec() - _hold_start_ms) / 1000.0
+		if (not _watching and _hold_frames > HOLD_WAIT_FRAMES) or held_s > HOLD_MAX_SECONDS:
+			_release()
+		elif RELEASE_AT == "lead" and _lead_hit and _stage_back():
+			_release()
+	if not _chip_box.visible or _chip_t < 0.0:
+		return
+	_chip_t += delta
+	if _chip_t > CHIP_SECONDS:
+		_chip.modulate.a = clampf(1.0 - (_chip_t - CHIP_SECONDS), 0.0, 1.0)
+		if _chip.modulate.a <= 0.0:
+			_chip_box.visible = false
+
+
+func _layout_chip() -> void:
+	if _chip_box == null:
+		return
+	var w: float = _frame_size.x - 2.0 * MARGIN - 40.0
+	_wrap_if_needed(_chip_title, w)
+	_wrap_if_needed(_chip_keys, w)
+	_chip.reset_size()
 
 
 # ------------------------------------------------------------------ Lite demo extras
@@ -557,6 +812,7 @@ func _layout() -> void:
 	_layout_info()
 	_wrap_if_needed(_hint_label, _frame_size.x - 2.0 * MARGIN - 36.0)
 	_layout_help()
+	_layout_chip()
 	_apply_help_frame()
 
 
@@ -583,7 +839,13 @@ func _layout_help() -> void:
 	_card_sb.content_margin_bottom = my
 	var avail: float = _frame_size.x - 2.0 * MARGIN - 2.0 * mx
 	# The store name is long: smaller on a narrow screen too, so the card keeps its prompt on screen.
-	_card_title.add_theme_font_size_override(&"font_size", 46 if (_short or _narrow) else 60)
+	# A name that still does not fit on one line shrinks (down to 34 px) before it wraps, so a lone
+	# last word ("4") does not drop to a line of its own.
+	var tpx: int = 46 if (_short or _narrow) else 60
+	_card_title.add_theme_font_size_override(&"font_size", tpx)
+	while tpx > 34 and _natural_w(_card_title) > avail:
+		tpx -= 2
+		_card_title.add_theme_font_size_override(&"font_size", tpx)
 	_card_box.add_theme_constant_override("separation", 3 if _short else 6)
 	_card_grid.add_theme_constant_override("v_separation", 4 if _short else 9)
 	var hsep: float = 12.0 if _narrow else 18.0
@@ -609,6 +871,14 @@ func _sync() -> void:
 	if not is_equal_approx(_hint_box.offset_bottom, hb):
 		_hint_box.offset_bottom = hb
 		_hint_box.offset_top = hb - 50.0
+	if _chip_box.visible:
+		# Above the button bar, and above the hint line when a scene has one.
+		var cb: float = hb
+		if _hint_box.visible:
+			cb -= _hint_box.get_combined_minimum_size().y + 8.0
+		if not is_equal_approx(_chip_box.offset_bottom, cb):
+			_chip_box.offset_bottom = cb
+			_chip_box.offset_top = cb - 40.0
 	# The top-left column (info panel, playground tools) must stay above the hint and the buttons:
 	# on a short screen the tool list gets more columns, then the code line steps aside.
 	var low: float = _frame_size.y - _bar_panel.size.y - 8.0

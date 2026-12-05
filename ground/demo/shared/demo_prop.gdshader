@@ -10,7 +10,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 // `damp_height` darkens what stands in water or on wet ground.
 // Self-contained (no #include of the addon), so it works in any pack and in its Lite demo.
 // Generated from WS/shared/demo_kit/demo_prop.gdshader by tools/vfxpack/demo_kit_sync.py
-// (DEMO_KIT_VERSION 10).
+// (DEMO_KIT_VERSION 17).
 
 uniform vec4 side_color : source_color = vec4(0.3, 0.22, 0.14, 1.0);
 uniform vec4 top_color : source_color = vec4(0.36, 0.27, 0.18, 1.0);
@@ -33,6 +33,32 @@ uniform float metal_roughness = 0.38;
 // World height under which the surface is wet (0 = off) and the colour it takes there.
 uniform float damp_height = 0.0;
 uniform vec4 damp_tint : source_color = vec4(0.52, 0.58, 0.46, 1.0);
+// Kit 13: the studio sweep (LOOK_STUDIO) is this shader too, so the stage has one lit shader on
+// the web (two lit shaders cost one more compile of every light version; godot-vfx-pack 2b-1b,
+// pyro_rebuild 10/31). `sweep` 1 draws the v12 demo_studio.gdshader look: the floor curving into
+// the back wall in a dark satin grey, a soft pool round `sweep_pool_centre`, the wall darkening
+// upward, glossy only on the floor (and a little more where there is no SSR). Uniform branch,
+// so a prop pays nothing for it.
+uniform float sweep = 0.0;
+uniform vec4 sweep_far : source_color = vec4(0.02, 0.02, 0.024, 1.0);
+uniform vec3 sweep_pool_centre = vec3(0.0, 0.0, 0.0);
+uniform float sweep_pool_radius = 3.2;
+// Kit 14 (v13.1): 0 = no floor pool (the user, 11/01: the patch of light on the floor looked coarse
+// and lopsided); a product can still set it.
+uniform float sweep_pool_gain = 0.0;
+uniform float sweep_wall_fade = 6.0;
+uniform float sweep_floor_fade = 9.0;
+uniform float sweep_gloss_no_ssr = 0.08;
+// Kit 16: a backdrop of the scene's own (DemoStage.studio_backdrop): the wall is a gradient from
+// `sweep_back_bottom` (at the floor) to `sweep_back_top` (at the top), blended in by
+// `sweep_back_gain` (0 = the v15 look). The floor stays `side_color`.
+uniform vec4 sweep_back_bottom : source_color = vec4(0.5, 0.5, 0.5, 1.0);
+uniform vec4 sweep_back_top : source_color = vec4(0.3, 0.3, 0.3, 1.0);
+uniform float sweep_back_gain = 0.0;
+uniform float sweep_back_height = 10.0;
+// Kit 16: the wall takes this share of the light (the key reached it as a bright slanted band):
+// 1 = v15. Applied to the default wall only; a backdrop's colours are used as they are.
+uniform float sweep_wall_light = 0.25;
 
 varying vec3 v_world;
 varying float v_kind;
@@ -116,40 +142,77 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = dk_uniform(side_color.rgb);
-	if (v_kind < 0.5) {
-		c = dk_uniform(top_color.rgb);
-	} else if (v_kind > 1.5) {
-		c = dk_uniform(under_color.rgb);
-	}
-	float n = dk_fbm3(v_world / max(mottle_scale, 0.01));
-	float k = 1.0 - mottle * 0.5 + mottle * n;
-	if (planks > 0.5) {
-		float p = UV.y * planks;
-		// Kit 2: a dark groove at each board edge (kit 1 darkened the middle of every board and
-		// left a bright line at the edge), each board its own shade, and the groove fades out
-		// once it is thinner than a pixel so far crates do not shimmer.
-		float px = fwidth(p);
-		float edge = abs(fract(p) - 0.5) * 2.0;
-		float seam = smoothstep(0.86 - px, 0.96, edge) * (1.0 - smoothstep(0.1, 0.35, px));
-		float grain = dk_vnoise2(vec2(UV.x * 9.0, floor(p) * 5.3)) * 0.1;
-		float board = 0.93 + 0.14 * dk_hash12(vec2(floor(p), 7.0));
-		k *= (1.0 - 0.55 * seam) * (0.95 + grain) * board;
-	}
-	c *= k * dk_to_linear(COLOR.rgb);
-	if (damp_height > 0.0) {
-		float wet = 1.0 - smoothstep(damp_height - 0.12, damp_height + 0.02, v_world.y);
-		c = mix(c, c * dk_uniform(damp_tint.rgb), wet);
-	}
-	ALBEDO = dk_albedo(c);
-	ROUGHNESS = mix(roughness, metal_roughness, v_metal);
-	METALLIC = mix(metallic, metal_amount, v_metal);
-	SPECULAR = mix(0.12 + 0.38 * metallic, 0.5, v_metal);
-	if (specular >= 0.0) {
-		SPECULAR = specular;
-	}
-	if (rim_amount > 0.0) {
-		float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-		EMISSION = dk_uniform(rim_color.rgb) * (fr * rim_amount);
+	if (sweep > 0.5) {
+		vec3 base = dk_uniform(side_color.rgb);
+		vec3 far = dk_uniform(sweep_far.rgb);
+		float r = length(v_world.xz - sweep_pool_centre.xz);
+		float extra = 0.0;
+		float rough = roughness;
+#if CURRENT_RENDERER != RENDERER_FORWARD_PLUS
+		extra = sweep_pool_gain > 0.0 ? 0.12 : 0.0;
+		rough = max(roughness - sweep_gloss_no_ssr, 0.05);
+#endif
+		// A smooth (Gaussian) pool: no visible edge anywhere.
+		float pool = exp(-(r * r) / (sweep_pool_radius * sweep_pool_radius)) * (sweep_pool_gain + extra);
+		float sink_wall = smoothstep(0.0, sweep_wall_fade, v_world.y);
+		float sink_floor = smoothstep(sweep_pool_radius, sweep_floor_fade, r) * 0.7;
+		float sink = max(sink_wall, sink_floor);
+		// Kit 16: with a backdrop the wall is its gradient, and the far floor sinks into its
+		// bottom colour instead of the near-black.
+		vec3 bd_bottom = dk_uniform(sweep_back_bottom.rgb);
+		vec3 bd_top = dk_uniform(sweep_back_top.rgb);
+		vec3 bd_wall = mix(bd_bottom, bd_top, smoothstep(0.0, sweep_back_height, v_world.y));
+		vec3 plain = mix(base, far, sink);
+		vec3 floor_far = mix(base, mix(far, bd_bottom, sweep_back_gain), sink_floor);
+		vec3 with_bd = mix(floor_far, bd_wall, smoothstep(0.0, 0.5, v_world.y));
+		float wall_k = mix(1.0, sweep_wall_light, smoothstep(0.0, 0.5, v_world.y) * (1.0 - sweep_back_gain));
+		vec3 col = mix(plain, with_bd, sweep_back_gain) * (1.0 + pool) * wall_k;
+		// Kit 16 (11/02 proof): a backdrop is a sky, not a lit wall. The key's cone showed on it as a
+		// bright oval, so the wall part draws its gradient unlit (emission) and takes no light.
+		float wall_m = smoothstep(0.0, 0.5, v_world.y) * sweep_back_gain;
+		ALBEDO = dk_albedo(col * (1.0 - wall_m));
+		EMISSION = dk_albedo(bd_wall) * wall_m;
+		// Only the floor is glossy: the cove is a concave mirror, and its upside-down reflections
+		// of a rising plume showed as streaks hanging from the top of the frame.
+		ROUGHNESS = mix(rough, 1.0, smoothstep(0.02, 0.5, v_world.y));
+		METALLIC = 0.0;
+		SPECULAR = max(specular, 0.0);
+	} else {
+		vec3 c = dk_uniform(side_color.rgb);
+		if (v_kind < 0.5) {
+			c = dk_uniform(top_color.rgb);
+		} else if (v_kind > 1.5) {
+			c = dk_uniform(under_color.rgb);
+		}
+		float n = dk_fbm3(v_world / max(mottle_scale, 0.01));
+		float k = 1.0 - mottle * 0.5 + mottle * n;
+		if (planks > 0.5) {
+			float p = UV.y * planks;
+			// Kit 2: a dark groove at each board edge (kit 1 darkened the middle of every board and
+			// left a bright line at the edge), each board its own shade, and the groove fades out
+			// once it is thinner than a pixel so far crates do not shimmer.
+			float px = fwidth(p);
+			float edge = abs(fract(p) - 0.5) * 2.0;
+			float seam = smoothstep(0.86 - px, 0.96, edge) * (1.0 - smoothstep(0.1, 0.35, px));
+			float grain = dk_vnoise2(vec2(UV.x * 9.0, floor(p) * 5.3)) * 0.1;
+			float board = 0.93 + 0.14 * dk_hash12(vec2(floor(p), 7.0));
+			k *= (1.0 - 0.55 * seam) * (0.95 + grain) * board;
+		}
+		c *= k * dk_to_linear(COLOR.rgb);
+		if (damp_height > 0.0) {
+			float wet = 1.0 - smoothstep(damp_height - 0.12, damp_height + 0.02, v_world.y);
+			c = mix(c, c * dk_uniform(damp_tint.rgb), wet);
+		}
+		ALBEDO = dk_albedo(c);
+		ROUGHNESS = mix(roughness, metal_roughness, v_metal);
+		METALLIC = mix(metallic, metal_amount, v_metal);
+		SPECULAR = mix(0.12 + 0.38 * metallic, 0.5, v_metal);
+		if (specular >= 0.0) {
+			SPECULAR = specular;
+		}
+		if (rim_amount > 0.0) {
+			float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+			EMISSION = dk_uniform(rim_color.rgb) * (fr * rim_amount);
+		}
 	}
 }

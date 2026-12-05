@@ -5,7 +5,7 @@ render_mode diffuse_burley;
 // per part when the figure is merged) darkening the recesses - the visor slit, the joints
 // between plates - so a carved figure reads at 640 px. From GLYPHLUX's demo_sandstone.gdshader.
 // Generated from WS/shared/demo_kit/demo_sandstone.gdshader by tools/vfxpack/demo_kit_sync.py
-// (DEMO_KIT_VERSION 10).
+// (DEMO_KIT_VERSION 17).
 
 uniform vec4 base_col: source_color = vec4(0.34, 0.31, 0.26, 1.0);
 

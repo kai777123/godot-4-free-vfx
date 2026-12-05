@@ -423,6 +423,19 @@ func quality_factor() -> float:
 	return Terralux.quality_factor(Terralux.quality)
 
 
+## 0 / 1 / 2 for LOW / MEDIUM / HIGH (DEFAULT follows Terralux.quality). The look shaders
+## cap it again by the renderer (Compatibility 0, Mobile 1).
+func _shader_quality() -> int:
+	match quality:
+		QualitySetting.LOW:
+			return 0
+		QualitySetting.MEDIUM:
+			return 1
+		QualitySetting.HIGH:
+			return 2
+	return int(Terralux.quality)
+
+
 ## Element count for a layer, scaled by quality.
 func count_for(base: int) -> int:
 	return maxi(1, roundi(float(base) * quality_factor()))
@@ -682,6 +695,8 @@ func _push_common() -> void:
 		m.set_shader_parameter("tx_velocity", _velocity)
 		m.set_shader_parameter("tx_wind", w)
 		m.set_shader_parameter("tx_sun", Terralux.sun_direction)
+		# v1.1.0: the detail level the look shaders draw at (terralux_look.gdshaderinc tx_q())
+		m.set_shader_parameter("tx_quality", _shader_quality())
 		m.set_shader_parameter("tx_pixel_angle", _pixel_angle)
 		m.set_shader_parameter("tx_surface", sid)
 		if _hits != null and _hits.revision() != _hits_rev:

@@ -24,7 +24,7 @@ extends RefCounted
 ##
 ## Generated from WS/shared/demo_kit/demo_figure.gd by tools/vfxpack/demo_kit_sync.py.
 
-const DEMO_KIT_VERSION: int = 10
+const DEMO_KIT_VERSION: int = 17
 const SAND_SHADER: Shader = preload("res://demo/shared/demo_sandstone.gdshader")
 const HEAD_SHARE: float = 1.0 / 7.3
 const CROTCH_SHARE: float = 0.47
@@ -46,16 +46,16 @@ static func sandstone_material(base: Color = Color(0.34, 0.31, 0.26)) -> ShaderM
 	return m
 
 
-## The mannequin's white: between porcelain and brushed metal (roughness 0.35, specular 0.5,
-## a pale blue-white fresnel rim), a little under pure white so the sun does not burn it out.
+## The mannequin's body (name kept from v15): kit 16 is a neutral grey (0.6, 0.6, 0.62), roughness
+## 0.5, no fresnel rim, so a glow or a flash does not burn it out to white.
 static func white_material() -> ShaderMaterial:
 	if _mats.has(&"white"):
 		var hit: ShaderMaterial = _mats[&"white"]
 		return hit
-	var m: ShaderMaterial = TerraluxDemoProps.flat_material(Color(0.76, 0.78, 0.81), 0.35, 0.0, 0.02)
+	var m: ShaderMaterial = TerraluxDemoProps.flat_material(Color(0.6, 0.6, 0.62), 0.5, 0.0, 0.02)
 	m.set_shader_parameter("specular", 0.5)
 	m.set_shader_parameter("rim_color", Color(0.62, 0.72, 0.88))
-	m.set_shader_parameter("rim_amount", 0.22)
+	m.set_shader_parameter("rim_amount", 0.0)  # kit 16: no blue-white rim (the user, 11/02)
 	_mats[&"white"] = m
 	return m
 
@@ -335,7 +335,9 @@ static func mannequin(parent: Node, at: Vector3, yaw: float = 0.0, mat: Material
 		b.kind = 1.0
 		_mannequin_body(b, r)
 		m = _store(key, b)
-	return _place(parent, m, mat if mat != null else white_material(), at, yaw, "Mannequin")
+	var mq: MeshInstance3D = _place(parent, m, mat if mat != null else white_material(), at, yaw, "Mannequin")
+	TerraluxDemoProps.blob_shadow(mq, height * 0.15)
+	return mq
 
 
 ## The mannequin's stance (arms hanging a little away from the body, feet a little apart and
@@ -524,6 +526,7 @@ static func walker(parent: Node, at: Vector3, yaw: float = 0.0, mat: Material = 
 	root.set_meta(&"body", body)
 	root.set_meta(&"skeleton", skel)
 	root.set_meta(&"gait", gait)
+	TerraluxDemoProps.blob_shadow(root, height * 0.13)
 	return root
 
 
@@ -710,6 +713,7 @@ static func knight(parent: Node, at: Vector3, pedestal: bool = true, mat: Materi
 		m = _store(key, b)
 	var material: Material = mat if mat != null else sandstone_material()
 	var mi: MeshInstance3D = _place(parent, m, material, at, yaw, "Knight")
+	TerraluxDemoProps.blob_shadow(mi, 0.47 if pedestal else 0.33)
 	if pedestal:
 		var pm: ArrayMesh = _cached("knight_plinth")
 		if pm == null:
@@ -887,14 +891,26 @@ static func _add(a: PackedFloat32Array, add: float) -> PackedFloat32Array:
 
 # ---------------------------------------------------------------- caster
 
+## Pose 1 staff: the butt on the floor just outside the left foot, up past the head leaning a
+## little forward and out, the fist round it at chest height (CASTER_STAFF_GRIP along it).
+const CASTER_STAFF_BUTT: Vector3 = Vector3(-0.414, 0.03, -0.015)
+const CASTER_STAFF_DIR: Vector3 = Vector3(0.1, 0.96, 0.26)   # about 16 degrees off upright
+const CASTER_STAFF_LEN: float = 1.9
+const CASTER_STAFF_GRIP: float = 1.135
+
 ## A hooded caster at `at` facing `aim` (on the floor plane): one hand plants a staff, the other
 ## reaches toward `aim`, palm out - where a spell comes from. Dark and plain, so it never
 ## competes with the effect. A root Node3D with the body ("Robe", one mesh) and the staff's
 ## stone ("Stone", drawn flat in `gem`). Metas: "tip" = the world point just past the stone,
 ## "tip_local" = the same in the root's space, "hand_local" = the reaching palm, "gem" = the
 ## stone's material (tint it).
+## `pose` (kit 11): 0 = as above (the staff planted in the right hand, the left hand reaching).
+## 1 = the staff levelled: the left hand (the near hand when the caster stands at the left of
+## the frame facing right) holds the staff slanted toward `aim`, its stone up front above the
+## head, and the right hand hangs at the side - nothing is raised but the staff, so the spell
+## plainly comes from it (CINELUX desk k120 / q123: the empty raised hand read as odd).
 static func caster(parent: Node, at: Vector3, aim: Vector3, gem: Color = Color(0.75, 0.6, 1.0),
-		mat: Material = null) -> Node3D:
+		mat: Material = null, pose: int = 0) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = "Caster"
 	parent.add_child(root)
@@ -902,17 +918,24 @@ static func caster(parent: Node, at: Vector3, aim: Vector3, gem: Color = Color(0
 	var flat: Vector3 = Vector3(aim.x, at.y, aim.z)
 	if flat.distance_to(at) > 0.01:
 		root.rotation.y = atan2(flat.x - at.x, flat.z - at.z)
-	var m: ArrayMesh = _cached("caster")
+	var key: String = "caster" if pose == 0 else "caster_%d" % pose
+	var m: ArrayMesh = _cached(key)
 	var staff_top: Vector3 = Vector3(0.34, 1.9, 0.14)
-	var stone_at: Vector3 = staff_top + Vector3(0.0, 0.085, 0.0)
+	var staff_up: Vector3 = Vector3.UP
 	var hand_at: Vector3 = Vector3(-0.1, 1.36, 0.56)
+	if pose == 1:
+		staff_top = CASTER_STAFF_BUTT + CASTER_STAFF_DIR * CASTER_STAFF_LEN
+		staff_up = CASTER_STAFF_DIR
+		hand_at = Vector3(0.235, 0.86, 0.04)
+	var stone_at: Vector3 = staff_top + staff_up * 0.085
 	if m == null:
 		var b: TerraluxDemoProps.Builder = TerraluxDemoProps.Builder.new()
 		b.kind = 1.0
-		_caster_body(b, staff_top, hand_at)
-		m = _store("caster", b)
+		_caster_body(b, staff_top, hand_at, pose)
+		m = _store(key, b)
 	var body: MeshInstance3D = _place(root, m, mat if mat != null else paint_material(), Vector3.ZERO, 0.0, "Robe")
 	body.set_meta(&"figure", true)
+	TerraluxDemoProps.blob_shadow(root, 0.3)
 	var gm: ShaderMaterial = TerraluxDemoProps.glow_material(Color(gem.r * 1.5, gem.g * 1.5, gem.b * 1.5))
 	var stone: MeshInstance3D = MeshInstance3D.new()
 	stone.name = "Stone"
@@ -923,7 +946,7 @@ static func caster(parent: Node, at: Vector3, aim: Vector3, gem: Color = Color(0
 	stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	stone.position = stone_at
 	root.add_child(stone)
-	var tip_local: Vector3 = stone_at + Vector3(0.0, 0.06, 0.05)
+	var tip_local: Vector3 = stone_at + staff_up * 0.06 + Vector3(0.0, 0.0, 0.05)
 	root.set_meta(&"tip_local", tip_local)
 	root.set_meta(&"hand_local", hand_at + Vector3(0.0, 0.0, 0.06))
 	root.set_meta(&"tip", root.global_transform * tip_local if root.is_inside_tree() else at + tip_local)
@@ -931,7 +954,8 @@ static func caster(parent: Node, at: Vector3, aim: Vector3, gem: Color = Color(0
 	return root
 
 
-static func _caster_body(b: TerraluxDemoProps.Builder, staff_top: Vector3, hand_at: Vector3) -> void:
+static func _caster_body(b: TerraluxDemoProps.Builder, staff_top: Vector3, hand_at: Vector3,
+		pose: int = 0) -> void:
 	var h: float = 1.78
 	var r: Rig = Rig.new(h)
 	var robe: Color = _paint(0.16, 0.17, 0.27)
@@ -943,8 +967,13 @@ static func _caster_body(b: TerraluxDemoProps.Builder, staff_top: Vector3, hand_
 	var staff_x: float = staff_top.x
 	var staff_z: float = staff_top.z
 	var grip: Vector3 = Vector3(staff_x, 1.2, staff_z)
-	r.arms([hand_at - Vector3(0.0, 0.0, 0.05), grip + Vector3(0.03, -0.02, -0.05)],
-		[Vector3(-0.6, -1.0, -0.2), Vector3(1.0, -0.4, -0.6)])
+	if pose == 1:
+		# The left fist round the levelled staff at chest height, the right arm hanging.
+		grip = CASTER_STAFF_BUTT + CASTER_STAFF_DIR * CASTER_STAFF_GRIP
+		r.arms([grip + Vector3(0.02, -0.02, -0.04), hand_at], [Vector3(-0.7, -0.8, -0.4), Vector3(1.0, -0.2, -0.7)])
+	else:
+		r.arms([hand_at - Vector3(0.0, 0.0, 0.05), grip + Vector3(0.03, -0.02, -0.05)],
+			[Vector3(-0.6, -1.0, -0.2), Vector3(1.0, -0.4, -0.6)])
 	# The robe, from the shoulders to just above the floor, belted, falling in folds.
 	# Rings from the neck down to the hem, so the folds (growing with the ring index) ripple the
 	# skirt and leave the chest smooth.
@@ -994,7 +1023,13 @@ static func _caster_body(b: TerraluxDemoProps.Builder, staff_top: Vector3, hand_
 		b.ellipsoid(cuff - dir * 0.004, Vector3(0.094, 0.006, 0.094), 12, 3, _aim_basis(dir, Vector3.UP))
 		b.tint = glove
 		b.tube(cuff - dir * 0.03, wr + dir * 0.01, 0.035, 0.03, 8)
-		if i == 0:
+		if pose == 1:
+			if i == 0:
+				_fist(b, grip, dir, h)
+			else:
+				# The hanging hand, palm toward the robe.
+				_hand(b, wr, dir, Vector3(-1.0, 0.0, 0.3), h)
+		elif i == 0:
 			# The reaching hand, palm toward the target, fingers up.
 			_hand(b, wr, Vector3(0.0, 1.0, 0.25), Vector3(0.0, 0.15, 1.0), h)
 		else:
@@ -1015,16 +1050,27 @@ static func _caster_body(b: TerraluxDemoProps.Builder, staff_top: Vector3, hand_
 	b.ellipsoid(hood_c + Vector3(0.0, -0.025, 0.075), Vector3(0.078, 0.098, 0.03), 14, 8)
 	b.tint = mantle
 	b.tube(hood_c + Vector3(0.0, 0.13, -0.08), hood_c + Vector3(0.0, 0.07, -0.21), 0.035, 0.004, 8)
-	# The staff: from the floor up past the head, three claws holding the stone.
+	# The staff: from the floor up past the head, three claws holding the stone. Built upright
+	# from the origin, then turned and placed (pose 1 slants it toward the target).
 	b.tint = wood
-	b.tube(Vector3(staff_x - 0.01, 0.0, staff_z), staff_top, 0.024, 0.02, 8, true, false)
-	_ball(b, staff_top, 0.03, 8)
+	var butt: Vector3 = Vector3(staff_x - 0.01, 0.0, staff_z)
+	var axis: Vector3 = Vector3.UP
+	var length: float = staff_top.y
+	if pose == 1:
+		butt = CASTER_STAFF_BUTT
+		axis = CASTER_STAFF_DIR
+		length = CASTER_STAFF_LEN
+	var start: int = b.mark()
+	var top: Vector3 = Vector3(0.0, length, 0.0)
+	b.tube(Vector3.ZERO, top, 0.024, 0.02, 8, true, false)
+	_ball(b, top, 0.03, 8)
 	for k: int in 3:
 		var a: float = TAU * float(k) / 3.0
 		var c: Vector3 = Vector3(cos(a), 0.0, sin(a))
-		var mid: Vector3 = staff_top + c * 0.045 + Vector3(0.0, 0.06, 0.0)
-		b.tube(staff_top, mid, 0.011, 0.008, 5)
-		b.tube(mid, staff_top + c * 0.02 + Vector3(0.0, 0.13, 0.0), 0.008, 0.004, 5)
+		var mid: Vector3 = top + c * 0.045 + Vector3(0.0, 0.06, 0.0)
+		b.tube(top, mid, 0.011, 0.008, 5)
+		b.tube(mid, top + c * 0.02 + Vector3(0.0, 0.13, 0.0), 0.008, 0.004, 5)
+	b.xform_from(start, Transform3D(_aim_basis(axis, Vector3.BACK), butt))
 
 
 # ---------------------------------------------------------------- soldier
@@ -1046,6 +1092,7 @@ static func soldier(parent: Node, at: Vector3, aim: Vector3, mat: Material = nul
 	if flat.distance_to(at) > 0.01:
 		yaw = atan2(flat.x - at.x, flat.z - at.z)
 	var mi: MeshInstance3D = _place(parent, m, mat if mat != null else paint_material(), at, yaw, "Soldier")
+	TerraluxDemoProps.blob_shadow(mi, 0.33)
 	mi.set_meta(&"aim", {"head": Vector3(0.0, 1.62, 0.02), "chest": Vector3(0.05, 1.25, 0.1), "shield": Vector3(-0.08, 1.16, 0.46)})
 	return mi
 

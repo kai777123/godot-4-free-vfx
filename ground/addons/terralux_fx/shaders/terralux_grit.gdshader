@@ -7,6 +7,16 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #define TX_COMPAT_SHARD_KEY 0.62
 #define TX_COMPAT_SHARD_FILL 0.5
 
+// look1128 step 10. A clod two centimetres across turns its shaded side to a 14 degree sun
+// as often as its lit one, and that side had nothing but the blue sky on it: a slam's 128
+// pieces read as a clot of black dots over the start of the crack. The floor the clod came
+// off throws its own warm light back up at it, the same bounce terralux_ground adds to its
+// own hollows (there 0.11, because a hollow sees half the sky; a piece in the air an inch
+// over the floor sees the floor instead). At 0.15 the darkest tenth of the grit of a slam
+// on dirt sits at 0.67 of the lit floor's own Y, where the step 10 gate asks for 0.45 or
+// more; it is still darker than the floor on the whole, which is what a clod should be.
+#define TX_GRIT_BOUNCE 0.15
+
 // TERRALUX: the small solid stuff. Grit, clods, pebbles and splinters thrown by a slam or
 // a footstep, on a ballistic path with one flattened bounce off the effect's own floor
 // plane (tx_ballistic in the shared include: no physics server and no collision shape, so
@@ -68,6 +78,9 @@ void vertex() {
 	float h2 = tx_hash11(fs * 2.93 + 5.3);
 	float h3 = tx_hash11(fs * 3.71 + 17.9);
 	float h4 = tx_hash11(fs * 5.11 + 29.3);
+	// Its own hash, so size and start radius are not the same number: with both on h2 the
+	// pieces nearest the hit were also the smallest, which is what packed the dark dots.
+	float h5 = tx_hash11(fs * 7.13 + 41.7);
 	// How far along a line this piece sits, and when the rip gets there.
 	float u = fract(h2 + float(sub) * 0.618);
 	float delay = h4 * 0.06;
@@ -96,7 +109,8 @@ void vertex() {
 		float ang = cone > 0.0
 			? tx_hit_yaw(slot) + (h1 - 0.5) * TX_TAU * clamp(1.0 - cone, 0.02, 1.0)
 			: h1 * TX_TAU + tx_hit_yaw(slot);
-		float rr = start_radius * radius * h2 * tx_hit_size(slot);
+		// sqrt, so the starts are spread evenly over the disc instead of crowding its middle
+		float rr = start_radius * radius * sqrt(h2) * tx_hit_size(slot);
 		float y0 = 0.02 + start_height * (0.25 + 0.75 * h4) * tx_hit_size(slot);
 		vec3 p0 = hit + bas * vec3(cos(ang) * rr, y0, sin(ang) * rr);
 		if (line_len > 0.0) {
@@ -114,7 +128,7 @@ void vertex() {
 		vec3 pos = tx_ballistic(p0, v0 + tx_wind * 0.2, bas * vec3(0.0, 1.0, 0.0),
 			9.8 * gravity_mul * tx_surf_gravity(sid), t,
 			tx_surf_bounce(sid) * bounce_mul);
-		float sc = grit_size * tx_hit_size(slot) * (0.5 + 1.0 * h2)
+		float sc = grit_size * tx_hit_size(slot) * (0.45 + 1.25 * h5)
 			* (0.3 + 0.7 * tx_surf_grain(sid))
 			* (1.0 - tx_progress(t, dur * 0.8, dur * 0.2));
 		// tumbling
@@ -148,7 +162,7 @@ void fragment() {
 	ALBEDO = col * v_shade;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.1;
-	EMISSION = tx_col_light.rgb * tx_emission * 0.25;
+	EMISSION = tx_col_light.rgb * tx_emission * 0.25 + col * v_shade * TX_GRIT_BOUNCE;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// The same correction as terralux_shards (QA of 2026-10-14): on Compatibility a
 	// chunk's shaded side came out black and its sun side too bright. The sun term is
