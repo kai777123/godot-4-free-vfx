@@ -20,6 +20,26 @@ I built them in code, shaders and GDScript with no textures. Open a folder's `pr
 | <img src="ground/media/cover_lite.gif" width="200"> | [Ground](ground/) | Footstep, landing and skid dust on dirt, grass and stone | [Ground & Rock VFX for Godot 4](https://gennai.itch.io/ground-rock-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=ground) |
 | <img src="ambient/media/cover_lite.gif" width="200"> | [Ambient](ambient/) | Fireflies that wander and blink out of step | [Light Shafts & Ambient VFX for Godot 4](https://gennai.itch.io/light-shafts-ambient-vfx-godot-4?utm_source=github&utm_medium=readme&utm_campaign=ambient) |
 
+## One repository per effect
+
+Each of these samples also has its own repository, with the same MIT license:
+
+- [Fire and explosion (PYROLUX Lite)](https://github.com/kai777123/godot-4-free-fire-vfx)
+- [Lightning and laser (ARCFLUX Lite)](https://github.com/kai777123/godot-4-free-lightning-vfx)
+- [Rain (NIMBLUX Lite)](https://github.com/kai777123/godot-4-free-rain-vfx)
+- [Smoke (from PYROLUX)](https://github.com/kai777123/godot-4-free-smoke-vfx)
+- [Sword trail and slash (EDGEFLUX Lite)](https://github.com/kai777123/godot-4-free-sword-vfx)
+- [Ice Lance (GLACILUX Lite)](https://github.com/kai777123/godot-4-free-ice-lance-vfx)
+- [Bullet Impact (MUZZLUX Lite)](https://github.com/kai777123/godot-4-free-gun-vfx)
+- [Dark Magic Bolt (GLYPHLUX Lite)](https://github.com/kai777123/godot-4-free-magic-bolt-vfx)
+- [Dissolve Shader (from CINELUX)](https://github.com/kai777123/godot-4-free-dissolve-vfx)
+- [Fireball (from PYROLUX)](https://github.com/kai777123/godot-4-free-fireball-vfx)
+- [Fireflies (ATMOLUX Lite)](https://github.com/kai777123/godot-4-free-fireflies-vfx)
+- [Fog (from NIMBLUX)](https://github.com/kai777123/godot-4-free-fog-vfx)
+- [Footstep and Landing Dust (TERRALUX Lite)](https://github.com/kai777123/godot-4-free-footstep-dust-vfx)
+- [Water Bolt (UNDALUX Lite)](https://github.com/kai777123/godot-4-free-water-bolt-vfx)
+- [Shockwave (from ARCFLUX)](https://github.com/kai777123/godot-4-free-shockwave-vfx)
+
 ## Requirements
 
 - Godot 4.4 or newer. Every folder was imported and its demo run on 4.4.1 and 4.7.2 with zero errors and zero warnings.
