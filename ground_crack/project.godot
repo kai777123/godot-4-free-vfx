@@ -1,0 +1,38 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Free Ground Crack VFX Demo"
+config/description="Free ground crack VFX for Godot 4: the floor tears open along a line, rock stands up beside it, grit flies off and a line of dust rolls out."
+run/main_scene="res://demo/lite_demo.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
+config/icon="res://icon.svg"
+
+[autoload]
+
+RateLink="*res://demo/shared/demo_rate_link.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2
+; SPEC_look_1128 section 7: the demo stands under a sun 14 degrees above the horizon, whose
+; shadows run many metres across the floor; the default 2048 atlas over 22 m of range drew
+; them with a visible staircase. The sky code asks the server for the same size at run time
+; (demo/terralux_sky.gd), and this is so the editor's own preview of the demo scenes matches.
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3

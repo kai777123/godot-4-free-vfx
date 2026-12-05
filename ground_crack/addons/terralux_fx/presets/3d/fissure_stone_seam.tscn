@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://addons/terralux_fx/nodes_3d/terralux_fissure_3d.gd" id="1"]
+[ext_resource type="Resource" path="res://addons/terralux_fx/palettes/grey_stone.tres" id="2"]
+
+[node name="TerraluxFissure3D" type="Node3D"]
+script = ExtResource("1")
+length = 9.0
+width = 0.26
+speed = 11.0
+wobble = 0.12
+branch = 0.35
+lip_height = 0.34
+lip_count = 10
+lip_tilt = 0.18
+dust_amount = 0.6
+grit_count = 14
+surface = &"stone"
+palette = ExtResource("2")
