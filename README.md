@@ -1,8 +1,13 @@
 # Free Godot 4 VFX
 
-I sell Godot 4 VFX packs on itch.io, and every pack has a free sample. These are those thirteen samples, now MIT licensed. Use them in a commercial game if you like.
+Thirteen free visual effects for Godot 4, MIT licensed, so you can use them in a commercial game: a campfire, an explosion shockwave, lightning and a laser, an ice lance, rain, sword trails, bullet impacts, a hit spark, a dark magic bolt, a cinder curse bolt, a water bolt, footstep dust and fireflies.
 
-I built them in code, shaders and GDScript with no textures. Open a folder's `project.godot` to try its demo. To use one in your game, copy its `addons/<name>_fx` folder over.
+- Godot 4.4 or newer. Every folder was imported and its demo run on 4.4.1 and 4.7.2 with zero errors and zero warnings.
+- Runs on Forward+, Mobile and Compatibility, so Web exports work too.
+- GDScript and shaders only, no textures.
+- To use one, copy `<folder>/addons/<name>_fx` into your project's `addons/` and instance a preset from its `presets/` folder. To try it first, open the folder's `project.godot`.
+
+I sell Godot 4 VFX packs on itch.io, and each of these is the free sample of one pack.
 
 | | Effect | What you get | Full pack |
 |---|---|---|---|
@@ -40,11 +45,6 @@ Each of these samples also has its own repository, with the same MIT license:
 - [Water Bolt (UNDALUX Lite)](https://github.com/kai777123/godot-4-free-water-bolt-vfx)
 - [Shockwave (from ARCFLUX)](https://github.com/kai777123/godot-4-free-shockwave-vfx)
 
-## Requirements
-
-- Godot 4.4 or newer. Every folder was imported and its demo run on 4.4.1 and 4.7.2 with zero errors and zero warnings.
-- Forward+, Mobile and Compatibility. Compatibility also covers Web exports.
-
 ## Using one
 
 1. Copy `<folder>/addons/<name>_fx` into your project's `addons/`.
@@ -68,6 +68,7 @@ How-to pages for the same effects, with code you can paste and run:
 - [How to make a sword trail and slash effect in Godot 4](https://kai777123.github.io/gennai-vfx/sword-trail-godot-4.html): a fading ribbon from the blade's base and tip, smoothing and slashes.
 - [Why effects look different in Godot 4's Compatibility renderer and Web exports](https://kai777123.github.io/gennai-vfx/compatibility-renderer-vfx-godot-4.html): every sample here runs on Forward+, Mobile and Compatibility, and this page shows what changes between them and why.
 - [Godot 4 VFX you can try in your browser](https://kai777123.github.io/gennai-vfx/vfx/): one page per effect, with the GDScript call and a demo in the page.
+- [Single shaders on godotshaders.com](https://kai777123.github.io/gennai-vfx/#shaders): 24 more effects under MIT, one shader each, grouped by topic.
 
 ## Notes
 
