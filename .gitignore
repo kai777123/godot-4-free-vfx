@@ -8,3 +8,4 @@ mono_crash.*.json
 _dev_logs/
 .DS_Store
 Thumbs.db
+_old/
