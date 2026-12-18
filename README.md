@@ -53,7 +53,7 @@ Each of these samples also has its own repository, with the same MIT license:
 
 ## The full packs
 
-Each sample comes from a paid pack on itch.io with many more presets, 3D and 2D, and a browser demo you can try before buying. All of them are listed at https://gennai.itch.io?utm_source=github&utm_medium=readme&utm_campaign=root, and there is a collection with every pack at https://gennai.itch.io/godot-4-vfx-complete-collection?utm_source=github&utm_medium=readme&utm_campaign=root .
+Each sample comes from a paid pack on itch.io with many more presets, 3D and 2D, and a browser demo you can try before buying. All of them are listed at https://gennai.itch.io?utm_source=github&utm_medium=readme&utm_campaign=root, and there is a collection with all 18 packs at https://gennai.itch.io/godot-4-vfx-complete-collection?utm_source=github&utm_medium=readme&utm_campaign=root .
 
 ## Guides
 
