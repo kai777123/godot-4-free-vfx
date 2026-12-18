@@ -2,7 +2,7 @@
 
 Thirteen free visual effects for Godot 4, MIT licensed, so you can use them in a commercial game: a campfire, an explosion shockwave, lightning and a laser, an ice lance, rain, sword trails, bullet impacts, a hit spark, a dark magic bolt, a cinder curse bolt, a water bolt, footstep dust and fireflies.
 
-- Godot 4.4 or newer. Every folder was imported and its demo run on 4.4.1 and 4.7.2 with zero errors and zero warnings.
+- Godot 4.4 or newer. Every folder was imported and its demo run on 4.4.1, 4.7.2 and 4.8 with zero errors and zero warnings.
 - Runs on Forward+, Mobile and Compatibility, so Web exports work too.
 - GDScript and shaders only, no textures.
 - To use one, copy `<folder>/addons/<name>_fx` into your project's `addons/` and instance a preset from its `presets/` folder. To try it first, open the folder's `project.godot`.
